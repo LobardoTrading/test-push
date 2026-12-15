@@ -94,7 +94,7 @@ const IndicatorsPro = {
         this._setIndicator('indStoch', stochK.toFixed(0), this._stochStyle(stochK));
         this._setIndicator('indBB', bbPos, this._bbStyle(bbPos));
         this._setIndicator('indVolRatio', volRatio.toFixed(1) + 'x', this._volStyle(volRatio));
-        this._setIndicator('indTrend', emaStack, {
+        this._setIndicator('indTrend', emaStack === 'BULL' ? 'Alcista' : 'Bajista', {
             color: emaStack === 'BULL' ? '#10b981' : '#f43f5e',
             fontWeight: '700'
         });
@@ -148,11 +148,11 @@ const IndicatorsPro = {
         const total = bullPoints + bearPoints;
         const bullPct = total > 0 ? (bullPoints / total * 100) : 50;
 
-        if (bullPct >= 70) return { label: 'LONG ✓', style: { color: '#10b981', fontWeight: '700', textShadow: '0 0 6px rgba(34,197,94,0.4)' }};
-        if (bullPct >= 55) return { label: 'Long?', style: { color: '#84cc16', fontWeight: '600' }};
-        if (bullPct <= 30) return { label: 'SHORT ✓', style: { color: '#f43f5e', fontWeight: '700', textShadow: '0 0 6px rgba(239,68,68,0.4)' }};
-        if (bullPct <= 45) return { label: 'Short?', style: { color: '#f97316', fontWeight: '600' }};
-        return { label: 'NEUTRAL', style: { color: '#eab308' }};
+        if (bullPct >= 70) return { label: 'Largo', style: { color: '#10b981', fontWeight: '700', textShadow: '0 0 6px rgba(34,197,94,0.4)' }};
+        if (bullPct >= 55) return { label: '¿Largo?', style: { color: '#84cc16', fontWeight: '600' }};
+        if (bullPct <= 30) return { label: 'Corto', style: { color: '#f43f5e', fontWeight: '700', textShadow: '0 0 6px rgba(239,68,68,0.4)' }};
+        if (bullPct <= 45) return { label: '¿Corto?', style: { color: '#f97316', fontWeight: '600' }};
+        return { label: 'Neutro', style: { color: '#eab308' }};
     },
 
     _detectDivergence(closes, candles) {
@@ -176,15 +176,15 @@ const IndicatorsPro = {
 
         // Bearish divergence: price at/near high, RSI declining
         if (lastClose >= priceHigh * 0.998 && lastRSI < Math.max(...recentRSI.slice(0, -2))) {
-            return { label: 'Bear ⚠', style: { color: '#f43f5e', fontWeight: '600' }};
+            return { label: 'Bajista', style: { color: '#f43f5e', fontWeight: '600' }};
         }
 
         // Bullish divergence: price at/near low, RSI rising
         if (lastClose <= priceLow * 1.002 && lastRSI > Math.min(...recentRSI.slice(0, -2))) {
-            return { label: 'Bull ⚡', style: { color: '#10b981', fontWeight: '600' }};
+            return { label: 'Alcista', style: { color: '#10b981', fontWeight: '600' }};
         }
 
-        return { label: 'No', style: { color: '#555' }};
+        return { label: 'Ninguna', style: { color: '#555' }};
     },
 
     // ==========================================

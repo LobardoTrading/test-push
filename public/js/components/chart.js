@@ -160,7 +160,7 @@ const Chart = {
 
         // Utility buttons
         const utilBtns = [
-            { label: 'LOG', title: 'Escala logarítmica', action: (btn) => {
+            { label: 'Escala', title: 'Escala logarítmica', action: (btn) => {
                 this._logScale = !this._logScale;
                 btn.style.border = `1px solid ${this._logScale ? CONFIG.COLORS.blue : '#555'}`;
                 btn.style.color = this._logScale ? CONFIG.COLORS.blue : '#888';
@@ -764,8 +764,8 @@ const Chart = {
 
     _drawLevels(ctx) {
         if (!State.analysis) return;
-        if (State.analysis.tp) this._drawPriceLine(ctx, State.analysis.tp, CONFIG.CHART.COLORS.tp, 'TP');
-        if (State.analysis.sl) this._drawPriceLine(ctx, State.analysis.sl, CONFIG.CHART.COLORS.sl, 'SL');
+        if (State.analysis.tp) this._drawPriceLine(ctx, State.analysis.tp, CONFIG.CHART.COLORS.tp, 'Objetivo');
+        if (State.analysis.sl) this._drawPriceLine(ctx, State.analysis.sl, CONFIG.CHART.COLORS.sl, 'Tope');
     },
 
     _drawPositionLevels(ctx) {

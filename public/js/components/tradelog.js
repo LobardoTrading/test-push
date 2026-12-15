@@ -194,7 +194,7 @@ const TradeLog = {
                  onclick="TradeLog.toggleExpand('${tradeId}')">
                 <div class="log-item-header">
                     <span style="color:${dirColor}; font-weight:700; font-size:12px;">
-                        ${dirIcon} ${t.symbol} ${t.direction}
+                        ${dirIcon} ${t.symbol} ${t.direction === 'LONG' ? 'largo' : 'corto'}
                         ${isWatcher ? '<span class="log-source-badge watcher">👁</span>' : ''}
                         ${hasNotes ? '<span class="log-has-notes" title="Tiene hipótesis/conclusión">📝</span>' : ''}
                     </span>
@@ -203,8 +203,8 @@ const TradeLog = {
                     </span>
                 </div>
                 <div class="log-item-details">
-                    <span>E: $${Utils.formatPrice(t.entry)}</span>
-                    <span>X: $${Utils.formatPrice(t.exitPrice)}</span>
+                    <span>Entrada $${Utils.formatPrice(t.entry)}</span>
+                    <span>Salida $${Utils.formatPrice(t.exitPrice)}</span>
                     <span>${t.leverage}x</span>
                     <span>${t.duration || '--'}</span>
                 </div>
@@ -389,7 +389,7 @@ const TradeLog = {
 
         if (bestSymbol) {
             const wr = ((bestSymbol[1].wins / bestSymbol[1].total) * 100).toFixed(0);
-            parts.push(`Mejor par: <b>${bestSymbol[0]}</b> (${wr}% WR, ${bestSymbol[1].total} trades)`);
+            parts.push(`Mejor par: <b>${bestSymbol[0]}</b> (${wr}% de aciertos, ${bestSymbol[1].total} operaciones)`);
         }
 
         const longs = history.filter(t => t.direction === 'LONG');
@@ -398,8 +398,8 @@ const TradeLog = {
         const shortWR = shorts.length > 0 ? (shorts.filter(t => t.pnl > 0).length / shorts.length * 100).toFixed(0) : 0;
 
         if (longs.length >= 2 && shorts.length >= 2) {
-            const better = parseFloat(longWR) > parseFloat(shortWR) ? 'LONG' : 'SHORT';
-            parts.push(`Mejor dirección: <b>${better}</b> (L:${longWR}% / S:${shortWR}%)`);
+            const better = parseFloat(longWR) > parseFloat(shortWR) ? 'largo' : 'corto';
+            parts.push(`Mejor lado: <b>${better}</b> (largos ${longWR}%, cortos ${shortWR}%)`);
         }
 
         const byReason = {};
