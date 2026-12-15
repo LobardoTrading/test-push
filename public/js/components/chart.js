@@ -1139,18 +1139,18 @@ const Chart = {
         ctx.fillStyle = direction === 'LONG' ? CONFIG.COLORS.green : CONFIG.COLORS.red;
         ctx.font = 'bold 10px sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText(`📊 PREDICCIÓN ${direction}`, boxX + 8, boxY + 16);
+        ctx.fillText(direction === 'LONG' ? 'Pronóstico largo' : 'Pronóstico corto', boxX + 8, boxY + 16);
 
         // Stats
         ctx.font = '10px monospace';
         ctx.fillStyle = CONFIG.COLORS.text;
 
         const lines = [
-            `Confianza: ${confidence}%`,
-            `TP: +${tpDist}%`,
-            `SL: -${slDist}%`,
-            `R:R: ${rrRatio}:1`,
-            `Velas: ~${projected.length}`
+            `Confianza ${confidence}%`,
+            `Objetivo +${tpDist}%`,
+            `Tope -${slDist}%`,
+            `Relación ${rrRatio}:1`,
+            `Velas ~${projected.length}`
         ];
 
         lines.forEach((line, i) => {
