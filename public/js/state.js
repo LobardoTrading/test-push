@@ -396,17 +396,17 @@ const State = {
 
             if (pos.direction === 'LONG') {
                 if (pos.tp && price >= pos.tp) {
-                    toClose.push({ id: pos.id, reason: 'Take Profit ✅' });
+                    toClose.push({ id: pos.id, reason: 'Objetivo' });
                 } else if (pos.sl && price <= pos.sl) {
-                    toClose.push({ id: pos.id, reason: 'Stop Loss 🛑' });
+                    toClose.push({ id: pos.id, reason: 'Tope' });
                 } else if (pos.liq && price <= pos.liq) {
                     toClose.push({ id: pos.id, reason: 'Liquidación ⚠️' });
                 }
             } else {
                 if (pos.tp && price <= pos.tp) {
-                    toClose.push({ id: pos.id, reason: 'Take Profit ✅' });
+                    toClose.push({ id: pos.id, reason: 'Objetivo' });
                 } else if (pos.sl && price >= pos.sl) {
-                    toClose.push({ id: pos.id, reason: 'Stop Loss 🛑' });
+                    toClose.push({ id: pos.id, reason: 'Tope' });
                 } else if (pos.liq && price >= pos.liq) {
                     toClose.push({ id: pos.id, reason: 'Liquidación ⚠️' });
                 }

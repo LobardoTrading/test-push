@@ -148,8 +148,8 @@ const Positions = {
                         <div class="pos-card-progress-current" style="left: ${progress}%"></div>
                     </div>
                     <div class="pos-card-progress-labels">
-                        <span class="pos-card-sl-label">SL ${distToSl}%</span>
-                        <span class="pos-card-tp-label">TP ${distToTp}%</span>
+                        <span class="pos-card-sl-label">Tope ${distToSl}%</span>
+                        <span class="pos-card-tp-label">Objetivo ${distToTp}%</span>
                     </div>
                 </div>
 
@@ -393,11 +393,11 @@ const Positions = {
             </div>
             <div class="pos-grid-2 mt">
                 <div class="pos-metric danger-bg">
-                    <span class="pos-metric-label">Max Pérdida Posible</span>
+                    <span class="pos-metric-label">Pérdida máxima</span>
                     <span class="pos-metric-value">${Utils.formatCurrency(data.maxLoss)}</span>
                 </div>
                 <div class="pos-metric">
-                    <span class="pos-metric-label">% Balance en Riesgo</span>
+                    <span class="pos-metric-label">Capital en riesgo</span>
                     <span class="pos-metric-value ${data.riskPct > 5 ? 'danger' : ''}">${data.riskPct}%</span>
                 </div>
             </div>
@@ -413,9 +413,9 @@ const Positions = {
                         <span class="pos-scenario-title">Si toca el objetivo</span>
                     </div>
                     <div class="pos-scenario-pnl">${Utils.formatPnL(data.pnlAtTp)}</div>
-                    <div class="pos-scenario-roi">+${data.roiAtTp}% ROI</div>
+                    <div class="pos-scenario-roi">+${data.roiAtTp}% sobre el margen</div>
                     <div class="pos-scenario-new-balance">
-                        Balance: ${Utils.formatCurrency(State.balance + pos.margin + data.pnlAtTp)}
+                        Capital: ${Utils.formatCurrency(State.balance + pos.margin + data.pnlAtTp)}
                     </div>
                 </div>
                 <div class="pos-scenario danger">
@@ -424,9 +424,9 @@ const Positions = {
                         <span class="pos-scenario-title">Si toca el tope</span>
                     </div>
                     <div class="pos-scenario-pnl">${Utils.formatPnL(data.pnlAtSl)}</div>
-                    <div class="pos-scenario-roi">${data.roiAtSl}% ROI</div>
+                    <div class="pos-scenario-roi">${data.roiAtSl}% sobre el margen</div>
                     <div class="pos-scenario-new-balance">
-                        Balance: ${Utils.formatCurrency(State.balance + pos.margin + data.pnlAtSl)}
+                        Capital: ${Utils.formatCurrency(State.balance + pos.margin + data.pnlAtSl)}
                     </div>
                 </div>
             </div>
@@ -450,7 +450,7 @@ const Positions = {
                     <span class="pos-metric-value highlight" id="dur-detail-${pos.id}">${data.duration}</span>
                 </div>
                 <div class="pos-metric">
-                    <span class="pos-metric-label">Cierre Estimado</span>
+                    <span class="pos-metric-label">Cierre</span>
                     <span class="pos-metric-value">${data.estCloseTime}</span>
                     <span class="pos-metric-sub">${data.estRemaining}</span>
                 </div>
@@ -487,11 +487,11 @@ const Positions = {
                 </div>
                 <div class="pos-metric">
                     <span class="pos-metric-label">Origen</span>
-                    <span class="pos-metric-value">${pos.source === 'watcher' ? '🤖 Auto-Watcher' : '👤 Manual'}</span>
+                    <span class="pos-metric-value">${pos.source === 'watcher' ? 'Vigilancia' : 'Manual'}</span>
                 </div>
                 <div class="pos-metric">
-                    <span class="pos-metric-label">TP/SL Mode</span>
-                    <span class="pos-metric-value">${pos.tpSlMode === 'manual' ? 'Manual' : 'Auto'}</span>
+                    <span class="pos-metric-label">Objetivo y tope</span>
+                    <span class="pos-metric-value">${pos.tpSlMode === 'manual' ? 'A mano' : 'Automático'}</span>
                 </div>
             </div>
             ${pos.botSummary ? `
@@ -589,7 +589,7 @@ const Positions = {
         if (!data.history.hasTrades) {
             return `
                 <div class="pos-history-empty">
-                    Primera vez tradeando ${pos.symbol}
+                    Primera vez en ${pos.symbol}
                 </div>
             `;
         }
@@ -605,7 +605,7 @@ const Positions = {
                     <span class="pos-metric-value ${data.history.winRate >= 50 ? 'success' : 'danger'}">${data.history.winRate}%</span>
                 </div>
                 <div class="pos-metric">
-                    <span class="pos-metric-label">Total P&L</span>
+                    <span class="pos-metric-label">Resultado</span>
                     <span class="pos-metric-value ${data.history.totalPnl >= 0 ? 'success' : 'danger'}">${Utils.formatPnL(data.history.totalPnl)}</span>
                 </div>
                 <div class="pos-metric">
@@ -812,7 +812,7 @@ const Positions = {
         const remaining = Math.max(1, estMinutes - elapsed * 0.3);
 
         const closeAt = new Date(Date.now() + remaining * 60000);
-        const time = closeAt.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+        const time = closeAt.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' });
 
         let remStr;
         if (remaining < 60) remStr = `~${Math.round(remaining)}m`;
@@ -848,7 +848,7 @@ const Positions = {
                 if (ema9s.length > 0 && ema21s.length > 0) {
                     const ema9 = ema9s[ema9s.length - 1];
                     const ema21 = ema21s[ema21s.length - 1];
-                    result.emaTrend = ema9 > ema21 ? 'Alcista' : ema9 < ema21 ? 'Bajista' : 'Neutral';
+                    result.emaTrend = ema9 > ema21 ? 'Alcista' : ema9 < ema21 ? 'Bajista' : 'Neutro';
                 }
 
                 // Volatility

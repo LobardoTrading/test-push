@@ -318,7 +318,7 @@ const RiskManager = {
             const bots = Lab._getBots().filter(b => b.status === 'running');
             bots.forEach(b => Lab.stopBot(b.id));
             EventFeed.riskBlock(`⚠️ EMERGENCY STOP — ${bots.length} bots detenidos`);
-            Utils.showNotification(`🛡️ EMERGENCIA: ${bots.length} bots detenidos`, 'error', 15000);
+            Utils.showNotification(`Emergencia: ${bots.length} bots detenidos`, 'error', 15000);
         }
     },
 
@@ -362,9 +362,9 @@ const RiskManager = {
         }
 
         if (toClose.length > 0) {
-            Utils.showNotification(`🛡️ Smart Close: ${toClose.length} posición(es) cerrada(s)`, 'warning', 8000);
+            Utils.showNotification(`Cierre asistido: ${toClose.length} posición(es) cerrada(s)`, 'warning', 8000);
         } else {
-            Utils.showNotification(`🛡️ Smart Close: ${positions.length} evaluadas — todas OK`, 'success');
+            Utils.showNotification(`Cierre asistido: ${positions.length} revisadas, ninguna para cerrar`, 'success');
         }
 
         this.renderManualRiskPanel();

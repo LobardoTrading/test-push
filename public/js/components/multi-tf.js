@@ -450,7 +450,7 @@ const MultiTF = {
                     <div class="mtf-card-details">
                         <span>RSI <b style="color:${tf.rsi > 70 ? '#ef4444' : tf.rsi < 30 ? '#22c55e' : '#ccc'}">${tf.rsi?.toFixed(0) || '—'}</b></span>
                         <span>Mom <b style="color:${momColor}">${tf.momentum}</b></span>
-                        <span>EMA ${tf.ema9 > tf.ema21 ? '<b style="color:#22c55e">Bull</b>' : '<b style="color:#ef4444">Bear</b>'}</span>
+                        <span>Media ${tf.ema9 > tf.ema21 ? '<b style="color:#22c55e">Sube</b>' : '<b style="color:#ef4444">Baja</b>'}</span>
                     </div>
                     ${tf.reasons.length > 0 ? `
                         <div class="mtf-card-reasons">

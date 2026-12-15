@@ -139,11 +139,11 @@ const MarketPulse = {
             const posCount = positions.length;
             const color = totalPnl >= 0 ? '#10b981' : '#f43f5e';
             const icon = totalPnl >= 0 ? '📈' : '📉';
-            el.innerHTML = `${icon} <b>${posCount}</b> pos abiertas · PnL: <span style="color:${color};font-weight:700">${Utils.formatPnL(totalPnl)}</span>`;
+            el.innerHTML = `${icon} <b>${posCount}</b> abiertas · Resultado <span style="color:${color};font-weight:700">${Utils.formatPnL(totalPnl)}</span>`;
         } else if (fg && fg.value <= 20) {
             el.innerHTML = `🩸 <span style="color:#f43f5e">Miedo extremo</span> — Oportunidad contrarian?`;
         } else if (fg && fg.value >= 80) {
-            el.innerHTML = `🚨 <span style="color:#10b981">Euforia extrema</span> — Cuidado con longs`;
+            el.innerHTML = `<span style="color:#10b981">Euforia extrema</span>. Cuidado con los largos`;
         } else {
             // Default: show session + tip
             const session = this._getSession();

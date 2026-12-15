@@ -85,7 +85,7 @@ const Autonomy = {
         setTimeout(() => this._periodicCheck(), 30000);
 
         console.log('🤖 Autonomy started');
-        Utils.showNotification('Autonomy Bot iniciado', 'success');
+        Utils.showNotification('Control automático iniciado', 'success');
         if (typeof EventFeed !== 'undefined') {
             EventFeed.system('Autonomy Bot activado');
         }
@@ -101,7 +101,7 @@ const Autonomy = {
         }
 
         console.log('🤖 Autonomy stopped');
-        Utils.showNotification('Autonomy Bot detenido', 'info');
+        Utils.showNotification('Control automático detenido', 'info');
         if (typeof EventFeed !== 'undefined') {
             EventFeed.system('Autonomy Bot detenido');
         }
@@ -420,7 +420,7 @@ const Autonomy = {
             for (const change of changes) {
                 EventFeed.log('system', '🎯', `Auto-Tune: ${change}`);
             }
-            Utils.showNotification(`🎯 Sniper se auto-ajustó (${changes.length} cambios)`, 'info', 5000);
+            Utils.showNotification(`El filtro se ajustó solo (${changes.length} cambios)`, 'info', 5000);
 
             // Save tune history
             if (!this.state.sniperTuneHistory) this.state.sniperTuneHistory = [];
@@ -580,10 +580,10 @@ const Autonomy = {
         // Log what was filtered
         const enterOps = ops.filter(o => o.decision === 'ENTER');
         if (enterOps.length === 0 && this.state.level >= 2) {
-            EventFeed.log('system', '🤖', `Autonomy: ${ops.length} symbols escaneados, ninguno con ENTER — mercado en WAIT`);
+            EventFeed.log('system', '🤖', `Control automático: ${ops.length} pares revisados, ninguno para entrar`);
         } else if (opportunities.length === 0 && enterOps.length > 0 && this.state.level >= 2) {
             const best = enterOps[0];
-            EventFeed.log('system', '🤖', `Autonomy: ${enterOps.length} con ENTER pero conf insuficiente (mejor: ${best.symbol} ${best.confidence}%, mín: ${minConf}%)`);
+            EventFeed.log('system', '🤖', `Control automático: ${enterOps.length} con entrada, confianza baja (mejor ${best.symbol} ${best.confidence}%, mínimo ${minConf}%)`);
         }
 
         if (opportunities.length === 0) return;

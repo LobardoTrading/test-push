@@ -146,9 +146,9 @@ const Watchlist = {
         container.innerHTML = `
             <div class="wl-filters">
                 <button class="wl-filter ${this._filterMode === 'favorites' ? 'active' : ''}" onclick="Watchlist.setFilter('favorites')">★ Favoritos</button>
-                <button class="wl-filter ${this._filterMode === 'gainers' ? 'active' : ''}" onclick="Watchlist.setFilter('gainers')">📈 Top</button>
-                <button class="wl-filter ${this._filterMode === 'losers' ? 'active' : ''}" onclick="Watchlist.setFilter('losers')">📉 Bottom</button>
-                <button class="wl-filter ${this._filterMode === 'all' ? 'active' : ''}" onclick="Watchlist.setFilter('all')">All</button>
+                <button class="wl-filter ${this._filterMode === 'gainers' ? 'active' : ''}" onclick="Watchlist.setFilter('gainers')">Suben</button>
+                <button class="wl-filter ${this._filterMode === 'losers' ? 'active' : ''}" onclick="Watchlist.setFilter('losers')">Bajan</button>
+                <button class="wl-filter ${this._filterMode === 'all' ? 'active' : ''}" onclick="Watchlist.setFilter('all')">Todos</button>
             </div>
             <div class="wl-count">${symbols.length} ${searching ? 'resultados' : 'pares'}${this._listNote ? `. ${this._listNote}` : ''}</div>
             <div class="wl-list">

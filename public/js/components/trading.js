@@ -130,7 +130,7 @@ const Trading = {
 
         try {
             if (!State.candles || State.candles.length < 21) {
-                Utils.showNotification('Esperando datos de mercado...', 'warning');
+                Utils.showNotification('Esperando datos de mercado', 'warning');
                 return;
             }
 
@@ -271,7 +271,7 @@ const Trading = {
         this._updateWatcherUI();
 
         Utils.showNotification(
-            `👁 Watcher activo en ${State.symbol} (${State.mode}) — Intervalo: ${interval / 1000}s`,
+            `Vigilancia activa en ${State.symbol} (${State.mode}). Cada ${interval / 1000} s`,
             'success'
         );
 
@@ -294,7 +294,7 @@ const Trading = {
 
         this._updateWatcherUI();
 
-        const msg = reason || `Watcher detenido después de ${cycles} checks`;
+        const msg = reason || `Vigilancia detenida después de ${cycles} revisiones`;
         Utils.showNotification(`⏹ ${msg}`, 'warning');
     },
 
@@ -306,7 +306,7 @@ const Trading = {
 
         // Safety: stop if symbol changed
         if (this._watcher.symbol !== State.symbol) {
-            this.stopWatcher('Watcher detenido: cambió el par');
+            this.stopWatcher('Vigilancia detenida: cambió el par');
             return;
         }
 
@@ -316,14 +316,14 @@ const Trading = {
         this._watcher.lastCheck = new Date().toISOString();
 
         if (this._watcherCycles >= this._watcherMaxCycles) {
-            this.stopWatcher(`Watcher detenido: máximo ${this._watcherMaxCycles} checks alcanzado`);
+            this.stopWatcher(`Vigilancia detenida: máximo de ${this._watcherMaxCycles} revisiones`);
             return;
         }
 
         // Safety: max positions reached
         const maxPos = State.maxPositions || CONFIG.TRADING.MAX_POSITIONS;
         if (State.positions.length >= maxPos) {
-            this.stopWatcher('Watcher detenido: máximo de posiciones alcanzado');
+            this.stopWatcher('Vigilancia detenida: máximo de posiciones');
             return;
         }
 
@@ -455,7 +455,7 @@ const Trading = {
         modal.innerHTML = `
             <div class="modal" style="width:460px">
                 <div class="modal-header">
-                    <h3>${pnlIcon} Cerrar ${pos.symbol} ${pos.direction}</h3>
+                    <h3>${pnlIcon} Cerrar ${pos.symbol} ${pos.direction === 'LONG' ? 'largo' : 'corto'}</h3>
                     <button class="modal-close" onclick="Trading._cancelConclusion()">✕</button>
                 </div>
                 <div class="modal-body">
@@ -466,18 +466,18 @@ const Trading = {
                         </div>
                     ` : ''}
                     <div class="setting-group">
-                        <label class="setting-label">Conclusión / Aprendizaje</label>
+                        <label class="setting-label">Qué aprendiste</label>
                         <textarea id="conclusionInput" class="hypothesis-input"
-                                  placeholder="¿Se cumplió la hipótesis? ¿Qué salió bien/mal? ¿Qué haría diferente?"
+                                  placeholder="Si se cumplió la idea, qué salió bien y qué cambiarías"
                                   rows="4"></textarea>
                     </div>
                     <div class="setting-group">
                         <label class="setting-label">Razón de cierre</label>
                         <div class="conclusion-reasons">
                             <button class="conclusion-reason-btn active" data-reason="Manual">Manual</button>
-                            <button class="conclusion-reason-btn" data-reason="TP Hit">TP Hit</button>
-                            <button class="conclusion-reason-btn" data-reason="SL Hit">SL Hit</button>
-                            <button class="conclusion-reason-btn" data-reason="Cambio de idea">Cambio idea</button>
+                            <button class="conclusion-reason-btn" data-reason="Objetivo">Objetivo</button>
+                            <button class="conclusion-reason-btn" data-reason="Tope">Tope</button>
+                            <button class="conclusion-reason-btn" data-reason="Cambio de idea">Cambio de idea</button>
                             <button class="conclusion-reason-btn" data-reason="Riesgo alto">Riesgo alto</button>
                         </div>
                     </div>
@@ -544,17 +544,17 @@ const Trading = {
 
         container.innerHTML = `
             <div class="tpsl-header">
-                <span class="tpsl-title">TP / SL</span>
+                <span class="tpsl-title">Objetivo y tope</span>
                 <div class="tpsl-toggle">
                     <button class="tpsl-mode-btn ${this.tpSlMode === 'auto' ? 'active' : ''}"
-                            onclick="Trading.setTpSlMode('auto')">Auto</button>
+                            onclick="Trading.setTpSlMode('auto')">Automático</button>
                     <button class="tpsl-mode-btn ${this.tpSlMode === 'manual' ? 'active' : ''}"
-                            onclick="Trading.setTpSlMode('manual')">Manual</button>
+                            onclick="Trading.setTpSlMode('manual')">A mano</button>
                 </div>
             </div>
             <div class="tpsl-inputs">
                 <div class="tpsl-field">
-                    <label class="tpsl-label tp">TP</label>
+                    <label class="tpsl-label tp">Objetivo</label>
                     <input type="number" id="inputTp" class="tpsl-input tp"
                            value="${tp}" step="any"
                            ${this.tpSlMode === 'auto' ? 'disabled' : ''}
@@ -562,14 +562,14 @@ const Trading = {
                     <span class="tpsl-pct" id="tpPct">${this._calcPct(price, tp, dir, 'tp')}</span>
                 </div>
                 <div class="tpsl-field">
-                    <label class="tpsl-label sl">SL</label>
+                    <label class="tpsl-label sl">Tope</label>
                     <input type="number" id="inputSl" class="tpsl-input sl"
                            value="${sl}" step="any"
                            ${this.tpSlMode === 'auto' ? 'disabled' : ''}
                            onchange="Trading.onTpSlChange()">
                     <span class="tpsl-pct" id="slPct">${this._calcPct(price, sl, dir, 'sl')}</span>
                 </div>
-                <div class="tpsl-rr" id="tpslRr">R:R ${result.rr_ratio || '—'}</div>
+                <div class="tpsl-rr" id="tpslRr">Relación ${result.rr_ratio || '—'}</div>
             </div>
         `;
     },
@@ -668,7 +668,7 @@ const Trading = {
 
     openPosition(direction) {
         if (!State.analysis) {
-            Utils.showNotification(' Primero analizá el par', 'warning');
+            Utils.showNotification('Primero analizá el par', 'warning');
             return;
         }
 
@@ -680,12 +680,12 @@ const Trading = {
 
         const price = State.getCurrentPrice();
         if (!price || price <= 0) {
-            Utils.showNotification(' Precio no disponible', 'error');
+            Utils.showNotification('Precio no disponible', 'error');
             return;
         }
 
         if (this.tpSlMode === 'manual' && !this.onTpSlChange()) {
-            Utils.showNotification('TP/SL manual inválido — revisá los valores', 'error');
+            Utils.showNotification('Objetivo o tope a mano inválido. Revisá los valores', 'error');
             return;
         }
 
@@ -711,12 +711,12 @@ const Trading = {
 
         // FIX: Validar que margin + fee no exceda el balance disponible
         if (margin <= 0 || (margin + fee) > State.balance) {
-            Utils.showNotification(' Balance insuficiente (incluye fee)', 'error');
+            Utils.showNotification('Capital insuficiente, incluida la comisión', 'error');
             return;
         }
 
         if (fee >= margin * 0.5) {
-            Utils.showNotification(' Fee demasiado alto para este tamaño de posición', 'warning');
+            Utils.showNotification('La comisión es demasiado alta para este tamaño', 'warning');
             return;
         }
 
@@ -754,7 +754,7 @@ const Trading = {
             fee: fee,
             rrRatio: parseFloat(rrRatio) || 0,
             confidence: State.analysis.confidence || 0,
-            hypothesis: isWatcherEntry ? `[AUTO-WATCHER] Confianza: ${State.analysis.confidence}% | Checks: ${this._watcherCycles}` : hypothesis,
+            hypothesis: isWatcherEntry ? `Vigilancia automática. Confianza ${State.analysis.confidence}%. Revisiones ${this._watcherCycles}` : hypothesis,
             botSummary: botSummary,
             timeframe: State.timeframe,
             source: isWatcherEntry ? 'watcher' : 'manual',
@@ -765,11 +765,11 @@ const Trading = {
         State.addPosition(position);
 
         Utils.showNotification(
-            `${direction === 'LONG' ? '▲' : '▼'} ${direction} ${State.symbol} | ` +
+            `${direction === 'LONG' ? 'Largo' : 'Corto'} ${State.symbol}. ` +
             `Entrada $${Utils.formatPrice(price)}. Objetivo $${Utils.formatPrice(tp)}. ` +
             `Tope $${Utils.formatPrice(sl)}. Relación ${rrRatio}.` +
-            `${isWatcherEntry ? ' (Auto-Watcher)' : ''}` +
-            `${this.tpSlMode === 'manual' ? ' (Manual TP/SL)' : ''}`,
+            `${isWatcherEntry ? ' Vigilancia automática.' : ''}` +
+            `${this.tpSlMode === 'manual' ? ' Objetivo y tope a mano.' : ''}`,
             'success'
         );
 
@@ -782,7 +782,7 @@ const Trading = {
         const pos = State.positions.find(p => p.id === id);
         if (!pos) return;
 
-        if (reason === 'TP Hit' || reason === 'SL Hit' || reason === 'Liquidated') {
+        if (reason === 'TP Hit' || reason === 'SL Hit' || reason === 'Liquidated' || reason === 'Objetivo' || reason === 'Tope' || String(reason).startsWith('Liquidación')) {
             this._executeClose(id, reason, '');
             return;
         }
@@ -827,9 +827,9 @@ const Trading = {
         const emoji = pnl >= 0 ? '' : '';
         const type = pnl >= 0 ? 'success' : 'error';
         Utils.showNotification(
-            `${emoji} ${pos.symbol} ${pos.direction} cerrada | ` +
-            `PnL: ${Utils.formatPnL(pnl)} (${pnlPercent}%) | ` +
-            `${reason} | ${duration}`,
+            `${pos.symbol} ${pos.direction === 'LONG' ? 'largo' : 'corto'} cerrada. ` +
+            `Resultado ${Utils.formatPnL(pnl)} (${pnlPercent}%). ` +
+            `${reason}. ${duration}`,
             type
         );
     },
@@ -1089,8 +1089,8 @@ const Trading = {
             predictedConfidence: prediction.confidence,
             predictedTpMove: predictedTpMove,
             actualMove: actualMove,
-            hitTp: trade.reason === 'TP Hit',
-            hitSl: trade.reason === 'SL Hit',
+            hitTp: trade.reason === 'TP Hit' || trade.reason === 'Objetivo',
+            hitSl: trade.reason === 'SL Hit' || trade.reason === 'Tope',
             pnl: trade.pnl,
             success: trade.pnl > 0,
             moveAccuracy: Math.max(0, 100 - Math.abs(predictedTpMove - actualMove) * 10),

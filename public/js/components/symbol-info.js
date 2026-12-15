@@ -142,7 +142,7 @@ const SymbolInfo = {
                 trendEl.textContent = '▼ BAJISTA';
                 trendEl.style.color = CONFIG.COLORS.red;
             } else {
-                trendEl.textContent = '🟡 NEUTRAL';
+                trendEl.textContent = 'Neutro';
                 trendEl.style.color = CONFIG.COLORS.yellow;
             }
         }
@@ -152,13 +152,13 @@ const SymbolInfo = {
         if (signalEl) {
             const sig = ind.signal;
             if (sig.direction === 'LONG') {
-                signalEl.textContent = `▲ LONG (${sig.score}%)`;
+                signalEl.textContent = `▲ Largo (${sig.score}%)`;
                 signalEl.style.color = CONFIG.COLORS.green;
             } else if (sig.direction === 'SHORT') {
-                signalEl.textContent = `▼ SHORT (${sig.score}%)`;
+                signalEl.textContent = `▼ Corto (${sig.score}%)`;
                 signalEl.style.color = CONFIG.COLORS.red;
             } else {
-                signalEl.textContent = `⚪ NEUTRAL`;
+                signalEl.textContent = 'Neutro';
                 signalEl.style.color = CONFIG.COLORS.muted;
             }
         }

@@ -572,13 +572,13 @@ const Lab = {
                                 </div>
                                 <div class="lab-pos-details">
                                     <span>Entrada $${Utils.formatPrice(p.entry)}</span>
-                                    <span>Lev ${p.leverage}x</span>
-                                    <span>Conf ${p.confidence}%</span>
+                                    <span>Apalancamiento ${p.leverage}x</span>
+                                    <span>Confianza ${p.confidence}%</span>
                                     <span>⏱ ${elapsedStr}</span>
                                 </div>
                                 <div class="lab-pos-details">
-                                    <span style="color:var(--green)">TP ${tpDist}%</span>
-                                    <span style="color:var(--red)">SL ${slDist}%</span>
+                                    <span style="color:var(--green)">Objetivo ${tpDist}%</span>
+                                    <span style="color:var(--red)">Tope ${slDist}%</span>
                                     <span>Margen $${p.margin?.toFixed(1) || '?'}</span>
                                     ${p.regime ? `<span style="opacity:0.6">${p.regime}</span>` : ''}
                                 </div>
@@ -648,9 +648,9 @@ const Lab = {
                     <div class="setting-group">
                         <label class="setting-label">Temperatura</label>
                         <div class="lab-temp-selector">
-                            <button class="lab-temp-btn" data-temp="conservative" style="border-color:#5ebbff">🧊 Conservador<br><small>Conf ≥80%</small></button>
-                            <button class="lab-temp-btn active" data-temp="normal" style="border-color:#00d4ff">⚡ Normal<br><small>Conf ≥65%</small></button>
-                            <button class="lab-temp-btn" data-temp="aggressive" style="border-color:#ff6b6b">🔥 Agresivo<br><small>Conf ≥50%</small></button>
+                            <button class="lab-temp-btn" data-temp="conservative" style="border-color:#5ebbff">Conservador<br><small>Confianza ≥80%</small></button>
+                            <button class="lab-temp-btn active" data-temp="normal" style="border-color:#00d4ff">Normal<br><small>Confianza ≥65%</small></button>
+                            <button class="lab-temp-btn" data-temp="aggressive" style="border-color:#ff6b6b">Agresivo<br><small>Confianza ≥50%</small></button>
                         </div>
                     </div>
                     <div class="setting-actions">
@@ -1306,7 +1306,7 @@ const Lab = {
                 `👻 ${bot.name}: SHADOW ${direction} ${bot.symbol} @ $${Utils.formatPrice(price)} (${result.confidence}%)`,
                 'info'
             );
-            EventFeed.log('trade', '👻', `SHADOW ${bot.name}: ${direction} ${bot.symbol} @ $${Utils.formatPrice(price)} (${result.confidence}%)`);
+            EventFeed.log('trade', '👻', `Sombra ${bot.name}: ${direction === 'LONG' ? 'largo' : 'corto'} ${bot.symbol} a $${Utils.formatPrice(price)} (${result.confidence}%)`);
         } else {
             this._updateBot(id, {
                 positions: [position],
@@ -1335,12 +1335,12 @@ const Lab = {
 
             // Standard TP/SL/Liq checks first
             if (pos.direction === 'LONG') {
-                if (pos.tp && price >= pos.tp) { toClose.push({ pos, reason: 'TP Hit ✅', price }); continue; }
-                if (pos.sl && price <= pos.sl) { toClose.push({ pos, reason: 'SL Hit 🛑', price }); continue; }
+                if (pos.tp && price >= pos.tp) { toClose.push({ pos, reason: 'Objetivo', price }); continue; }
+                if (pos.sl && price <= pos.sl) { toClose.push({ pos, reason: 'Tope', price }); continue; }
                 if (pos.liq && price <= pos.liq) { toClose.push({ pos, reason: 'Liquidación ⚠️', price }); continue; }
             } else {
-                if (pos.tp && price <= pos.tp) { toClose.push({ pos, reason: 'TP Hit ✅', price }); continue; }
-                if (pos.sl && price >= pos.sl) { toClose.push({ pos, reason: 'SL Hit 🛑', price }); continue; }
+                if (pos.tp && price <= pos.tp) { toClose.push({ pos, reason: 'Objetivo', price }); continue; }
+                if (pos.sl && price >= pos.sl) { toClose.push({ pos, reason: 'Tope', price }); continue; }
                 if (pos.liq && price >= pos.liq) { toClose.push({ pos, reason: 'Liquidación ⚠️', price }); continue; }
             }
 
@@ -1582,7 +1582,7 @@ const Lab = {
                 `👻 ${bot.name}: ${isWin ? '✅' : '❌'} SHADOW ${reason} | ${Utils.formatPnL(pnl)}`,
                 'info'
             );
-            EventFeed.log('trade', '👻', `SHADOW ${bot.name}: ${isWin ? 'WIN' : 'LOSS'} ${Utils.formatPnL(pnl)} — ${reason}`);
+            EventFeed.log('trade', '👻', `Sombra ${bot.name}: ${isWin ? 'a favor' : 'en contra'} ${Utils.formatPnL(pnl)}. ${reason}`);
         } else {
             stats.trades++;
             if (isWin) stats.wins++; else stats.losses++;
@@ -1705,7 +1705,7 @@ const Lab = {
                 if (report.hasData && report.patterns && report.patterns.length > 0) {
                     patternsHTML = `
                         <div style="margin-top:10px; padding:8px 10px; background:rgba(0,212,255,0.08); border:1px solid rgba(0,212,255,0.2); border-radius:6px;">
-                            <div style="font-size:10px; color:var(--gold); font-weight:600; margin-bottom:6px;">🧠 PATRONES APRENDIDOS</div>
+                            <div style="font-size:10px; color:var(--gold); font-weight:600; margin-bottom:6px;">Patrones aprendidos</div>
                             ${report.patterns.map(p => `<div style="font-size:11px; color:var(--text-secondary); padding:2px 0;">• ${p}</div>`).join('')}
                             ${report.optimalConfidence ? `<div style="font-size:10px; color:var(--dim); margin-top:6px;">Conf. óptimo sugerido: ≥${report.optimalConfidence}%</div>` : ''}
                         </div>
@@ -1724,10 +1724,10 @@ const Lab = {
                     <div class="modal-body">
                         <div class="knowledge-summary">
                             <div class="knowledge-stat-grid">
-                                <div class="knowledge-stat"><div class="knowledge-stat-label">Wins</div><div class="knowledge-stat-val" style="color:var(--green)">${wins.length}</div></div>
-                                <div class="knowledge-stat"><div class="knowledge-stat-label">Losses</div><div class="knowledge-stat-val" style="color:var(--red)">${losses.length}</div></div>
-                                <div class="knowledge-stat"><div class="knowledge-stat-label">Conf. Wins</div><div class="knowledge-stat-val">${wins.length ? (wins.reduce((s,l) => s+l.confidence, 0)/wins.length).toFixed(0) : '--'}%</div></div>
-                                <div class="knowledge-stat"><div class="knowledge-stat-label">Conf. Losses</div><div class="knowledge-stat-val">${losses.length ? (losses.reduce((s,l) => s+l.confidence, 0)/losses.length).toFixed(0) : '--'}%</div></div>
+                                <div class="knowledge-stat"><div class="knowledge-stat-label">Aciertos</div><div class="knowledge-stat-val" style="color:var(--green)">${wins.length}</div></div>
+                                <div class="knowledge-stat"><div class="knowledge-stat-label">Pérdidas</div><div class="knowledge-stat-val" style="color:var(--red)">${losses.length}</div></div>
+                                <div class="knowledge-stat"><div class="knowledge-stat-label">Confianza en aciertos</div><div class="knowledge-stat-val">${wins.length ? (wins.reduce((s,l) => s+l.confidence, 0)/wins.length).toFixed(0) : '--'}%</div></div>
+                                <div class="knowledge-stat"><div class="knowledge-stat-label">Confianza en pérdidas</div><div class="knowledge-stat-val">${losses.length ? (losses.reduce((s,l) => s+l.confidence, 0)/losses.length).toFixed(0) : '--'}%</div></div>
                             </div>
                         </div>
                         ${patternsHTML}
@@ -1739,7 +1739,7 @@ const Lab = {
                                         <span style="color:${l.pnl >= 0 ? 'var(--green)' : 'var(--red)'}">${Utils.formatPnL(l.pnl)}</span>
                                     </div>
                                     <div class="knowledge-lesson-insight">${l.insight}</div>
-                                    <div class="knowledge-lesson-meta">Conf: ${l.confidence}% · ${l.duration}m · ${new Date(l.timestamp).toLocaleDateString('es-AR')}</div>
+                                    <div class="knowledge-lesson-meta">Confianza ${l.confidence}% · ${l.duration} min · ${new Date(l.timestamp).toLocaleDateString('es-AR')}</div>
                                 </div>
                             `).join('')}
                         </div>
@@ -1761,7 +1761,7 @@ const Lab = {
 
     toggleAutonomy() {
         if (typeof Autonomy === 'undefined') {
-            Utils.showNotification('Autonomy no disponible', 'error');
+            Utils.showNotification('El control automático no está disponible', 'error');
             return;
         }
 

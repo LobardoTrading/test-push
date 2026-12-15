@@ -64,7 +64,7 @@ const Dashboard = {
                     <div class="cockpit-metric-value ${stats.totalPnl >= 0 ? 'positive' : 'negative'}">
                         ${stats.totalPnl >= 0 ? '+' : ''}$${stats.totalPnl.toFixed(2)}
                     </div>
-                    <div class="cockpit-metric-label">PnL total</div>
+                    <div class="cockpit-metric-label">Resultado</div>
                 </div>
                 <div class="cockpit-metric">
                     <div class="cockpit-metric-value">${stats.winRate}%</div>
@@ -224,8 +224,8 @@ const Dashboard = {
         const learned = bot.learned || {};
         const conf = learned.optimalConfidence != null ? `≥${learned.optimalConfidence}%` : 'todavía no';
         const tpsl = learned.optimalTPSL
-            ? `SL ${learned.optimalTPSL.slMult}x · TP ${learned.optimalTPSL.tpMult}x`
-            : 'TP/SL del análisis';
+            ? `Tope ${learned.optimalTPSL.slMult}x · Objetivo ${learned.optimalTPSL.tpMult}x`
+            : 'Los del análisis';
         const note = bot.lastNote || (trades ? 'Operó, pero no dejó una nota reciente' : 'Todavía no operó');
         return `
             <article class="bot-learn-card">
@@ -239,7 +239,7 @@ const Dashboard = {
                     <div><dt>Resultado</dt><dd class="${pnl >= 0 ? 'positive' : 'negative'}">${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)}</dd></div>
                     <div><dt>Operaciones</dt><dd>${trades}</dd></div>
                     <div><dt>Confianza aprendida</dt><dd>${conf}</dd></div>
-                    <div><dt>TP / SL</dt><dd>${tpsl}</dd></div>
+                    <div><dt>Objetivo y tope</dt><dd>${tpsl}</dd></div>
                 </dl>
                 <p>${note}</p>
             </article>

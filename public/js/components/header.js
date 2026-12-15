@@ -35,7 +35,7 @@ const Header = {
             </div>
 
             <div class="header-right">
-                <span class="account-type paper">PAPER</span>
+                <span class="account-type paper">Simulado</span>
                 <span class="account-type cloud-badge" id="cloudSyncBadge" title="Dónde está guardado el aprendizaje">LOCAL</span>
 
                 <button class="header-lab-btn" onclick="Dashboard.toggle()" title="Cómo vienen los bots">
@@ -47,7 +47,7 @@ const Header = {
                 </button>
 
                 <div class="balance-box">
-                    <div class="balance-label">Balance</div>
+                    <div class="balance-label">Capital</div>
                     <div class="balance-value" id="balanceDisplay">
                         ${Utils.formatCurrency(State.balance)}
                     </div>
@@ -57,7 +57,7 @@ const Header = {
                 </div>
 
                 <div class="balance-box" id="pnlBox" style="display:${State.positions.length > 0 ? 'block' : 'none'};">
-                    <div class="balance-label">PnL abierto</div>
+                    <div class="balance-label">Resultado abierto</div>
                     <div class="balance-value" id="openPnlDisplay" style="font-size:14px;">
                         ${Utils.formatPnL(State.getOpenPnL())}
                     </div>

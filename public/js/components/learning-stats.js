@@ -37,7 +37,7 @@ const LearningStats = {
                     <span class="ls-label">Operaciones</span>
                     <span class="ls-value">
                         ${stats.totalTrades}
-                        <span class="ls-sub">(${stats.effectiveSamples.toFixed(0)} eff)</span>
+                        <span class="ls-sub">(${stats.effectiveSamples.toFixed(0)} útiles)</span>
                     </span>
                 </div>
 

@@ -250,7 +250,7 @@ const TradeLog = {
                         <span class="log-detail-value">${t.mode || '--'}</span>
                     </div>
                     <div class="log-detail-item">
-                        <span class="log-detail-label">TF</span>
+                        <span class="log-detail-label">Marco</span>
                         <span class="log-detail-value">${t.timeframe || '--'}</span>
                     </div>
                     <div class="log-detail-item">
@@ -258,15 +258,15 @@ const TradeLog = {
                         <span class="log-detail-value">${t.confidence || '--'}%</span>
                     </div>
                     <div class="log-detail-item">
-                        <span class="log-detail-label">R:R</span>
+                        <span class="log-detail-label">Relación</span>
                         <span class="log-detail-value">${t.rrRatio || '--'}</span>
                     </div>
                     <div class="log-detail-item">
-                        <span class="log-detail-label">TP</span>
+                        <span class="log-detail-label">Objetivo</span>
                         <span class="log-detail-value" style="color:var(--green)">$${Utils.formatPrice(t.tp)}</span>
                     </div>
                     <div class="log-detail-item">
-                        <span class="log-detail-label">SL</span>
+                        <span class="log-detail-label">Tope</span>
                         <span class="log-detail-value" style="color:var(--red)">$${Utils.formatPrice(t.sl)}</span>
                     </div>
                     <div class="log-detail-item">

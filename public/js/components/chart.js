@@ -428,7 +428,7 @@ const Chart = {
             link.download = `chart-${State.symbol}-${State.timeframe}-${Date.now()}.png`;
             link.href = this.canvas.toDataURL('image/png');
             link.click();
-            Utils.showNotification('📷 Chart guardado', 'success', 2000);
+            Utils.showNotification('Gráfico guardado', 'success', 2000);
         } catch (e) { Utils.showNotification('Error al capturar', 'error'); }
     },
 

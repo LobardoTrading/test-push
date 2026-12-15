@@ -106,7 +106,7 @@ const MasterBotsLive = {
         const neutralCount = bots.filter(b => b.signal === 'neutral').length;
 
         const consensusIcon = consensus === 'bullish' ? '🟢' : consensus === 'bearish' ? '🔴' : '🟡';
-        const consensusText = consensus === 'bullish' ? 'ALCISTA' : consensus === 'bearish' ? 'BAJISTA' : 'NEUTRAL';
+        const consensusText = consensus === 'bullish' ? 'Alcista' : consensus === 'bearish' ? 'Bajista' : 'Neutro';
 
         this._container.innerHTML = `
             <div class="masterbots-panel-header">
@@ -140,7 +140,7 @@ const MasterBotsLive = {
             </div>
 
             <div class="masterbots-footer">
-                <span>Score Promedio: <strong>${avgScore}</strong></span>
+                <span>Puntaje medio: <strong>${avgScore}</strong></span>
                 <span>${this._formatTime(data.lastUpdate)}</span>
             </div>
         `;

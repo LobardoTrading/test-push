@@ -123,18 +123,9 @@ const Utils = {
         if (this._toastContainer) return;
         this._toastContainer = document.createElement('div');
         this._toastContainer.id = 'toast-container';
-        this._toastContainer.style.cssText = `
-            position: fixed;
-            top: 70px;
-            right: 16px;
-            z-index: 9999;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            pointer-events: none;
-            max-width: 420px;
-        `;
-        document.body.appendChild(this._toastContainer);
+        this._toastContainer.className = 'toast-container';
+        const slot = document.getElementById('toastSlot');
+        (slot || document.body).appendChild(this._toastContainer);
     },
 
     /** Show toast notification */
