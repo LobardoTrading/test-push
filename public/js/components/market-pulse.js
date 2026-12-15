@@ -185,7 +185,7 @@ const MarketPulse = {
             sessionName = 'US';
             icon = '🌎';
             tip = 'Sesión US — Volumen alto, posibles movimientos fuertes';
-            dotColor = '#8b5cf6';
+            dotColor = '#3d6fad';
         } else {
             sessionName = 'Cierre';
             icon = '🌙';

@@ -7,9 +7,13 @@ with and without LearningEngine. This file does not place orders.
 from http.server import BaseHTTPRequestHandler
 import json
 import ssl
+import sys
 import urllib.request
+from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+# Vercel runs this file with sys.path at the project root, not api/.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from analyze import INTERVAL_MS, build_signal
 
 HOSTS = [

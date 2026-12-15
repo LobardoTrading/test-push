@@ -679,12 +679,12 @@ FUTURES_HOSTS = [
 ]
 
 SPOT_HOSTS = [
+    "data-api.binance.vision",
     "api.binance.com",
     "api1.binance.com",
     "api2.binance.com",
     "api3.binance.com",
     "api4.binance.com",
-    "data-api.binance.vision",
 ]
 
 # NUEVO: Caché simple con TTL (funciona en warm starts de Vercel)
@@ -717,7 +717,7 @@ def _fetch_json(hosts, path, ctx):
         try:
             url = f"https://{host}{path}"
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-            resp = urllib.request.urlopen(req, timeout=10, context=ctx)
+            resp = urllib.request.urlopen(req, timeout=6, context=ctx)
             return json.loads(resp.read().decode())
         except Exception as e:
             last_error = e

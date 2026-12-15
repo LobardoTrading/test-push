@@ -108,6 +108,7 @@ const App = {
                 }, 20000);
             }
 
+            document.addEventListener('pointerdown', () => { Utils._soundArmed = true; }, { once: true });
             this._bindGlobalEvents();
             this._bindKeyboardShortcuts();
             this._bindLeftTabs();
@@ -132,6 +133,8 @@ const App = {
             const onboard = document.getElementById('onboarding');
             const dismiss = document.getElementById('onboardingDismiss');
             if (onboard && localStorage.getItem('tp_onboarding_off') === '1') onboard.hidden = true;
+            const retry = document.getElementById('marketRetry');
+            if (retry) retry.addEventListener('click', () => DataService.start());
             if (dismiss && onboard) {
                 dismiss.addEventListener('click', () => {
                     onboard.hidden = true;

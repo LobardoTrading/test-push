@@ -606,7 +606,7 @@ const Chart = {
         const L = this._layout;
         const pY = (p) => L.topPad + L.chartHeight - ((p - L.minPrice) / L.priceRange * L.chartHeight);
         let cumVol = 0, cumTP = 0;
-        ctx.strokeStyle = '#ff6b9d'; ctx.lineWidth = 1.2; ctx.setLineDash([4, 2]); ctx.beginPath();
+        ctx.strokeStyle = '#3d6fad'; ctx.lineWidth = 1.2; ctx.setLineDash([4, 2]); ctx.beginPath();
         let s = false;
         L.visible.forEach((c, i) => {
             const tp = (c.h + c.l + c.c) / 3;

@@ -249,7 +249,7 @@ const Utils = {
         });
 
         // Sonido sutil para trades (max 1 beep per second to avoid audio overload)
-        if ((type === 'success' || type === 'error') && Date.now() - (this._lastBeepTime || 0) > 1000) {
+        if (this._soundArmed && (type === 'success' || type === 'error') && Date.now() - (this._lastBeepTime || 0) > 1000) {
             this._playBeep(type === 'success' ? 800 : 400, 80);
             this._lastBeepTime = Date.now();
         }

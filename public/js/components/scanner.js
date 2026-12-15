@@ -65,9 +65,11 @@ const Scanner = {
             const response = await fetch('/api/symbols?mode=top_movers');
             const data = await response.json();
             if (!response.ok || data.error) throw new Error(data.error || 'movers');
-            this._volatilityData = (data.top_volatile || [])
-                .filter(t => t.volume > 1000000)
-                .slice(0, 20)
+            const ranked = (data.top_volatile || []).filter(t => t.volume > 1000000);
+            this._volError = false;
+            this._volTotal = ranked.length;
+            this._volatilityData = ranked
+                .slice(0, 10)
                 .map(t => ({
                     symbol: t.pair,
                     price: t.price,
@@ -78,6 +80,7 @@ const Scanner = {
                     volatility: t.volatility
                 }));
         } catch (e) {
+            this._volError = true;
             console.error('Scanner: Volatility scan failed', e);
         }
     },
@@ -126,11 +129,14 @@ const Scanner = {
         if (!container) return;
 
         if (this._volatilityData.length === 0) {
-            container.innerHTML = '<div class="scanner-empty">Escaneando...</div>';
+            container.innerHTML = `<div class="scanner-empty">${this._volError ? 'No llegaron los pares.' : 'Buscando pares.'}</div>`;
             return;
         }
 
-        container.innerHTML = this._volatilityData.slice(0, 10).map(item => `
+        const note = this._volTotal > 10
+            ? `<div class="scanner-empty">Se muestran 10 de ${this._volTotal}</div>`
+            : '';
+        container.innerHTML = note + this._volatilityData.slice(0, 10).map(item => `
             <div class="scanner-item" onclick="Scanner.selectSymbol('${item.symbol}')">
                 <div>
                     <div class="scanner-item-symbol">${item.symbol.replace('USDT', '')}</div>

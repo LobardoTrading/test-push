@@ -621,7 +621,7 @@ const Lab = {
         modal.innerHTML = `
             <div class="modal" style="width:420px">
                 <div class="modal-header">
-                    <h3>🧪 Nuevo Bot</h3>
+                    <h3>Nuevo bot</h3>
                     <button class="modal-close" onclick="document.getElementById('labCreateModal').remove()">✕</button>
                 </div>
                 <div class="modal-body">
@@ -642,7 +642,7 @@ const Lab = {
                     <div class="setting-group">
                         <label class="setting-label">Modo</label>
                         <select id="labBotMode" class="setting-input">
-                            ${Object.entries(CONFIG.MODES).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('')}
+                            ${Object.entries(CONFIG.MODES).map(([k, v]) => `<option value="${k}" ${k === 'intraday' ? 'selected' : ''}>${v.name}</option>`).join('')}
                         </select>
                     </div>
                     <div class="setting-group">
@@ -824,7 +824,7 @@ const Lab = {
         // Stagger: cada bot arranca con delay diferente para no saturar
         const bots = this._getBots().filter(b => b.status === 'running');
         const botIndex = bots.findIndex(b => b.id === id);
-        const stagger = Math.max(0, botIndex) * 5000 + 3000; // 3s, 8s, 13s, 18s...
+        const stagger = Math.max(0, botIndex) * 1500 + 400;
 
         console.log(`🧪 Bot ${bot.name}: interval=${interval}ms, stagger=${stagger}ms`);
 

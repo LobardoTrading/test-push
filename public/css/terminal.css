@@ -1,16 +1,57 @@
 /* Desktop terminal. Loaded last so it wins the old theme pile on wide screens. */
 
 :root {
-    --bg: #0b0e14;
-    --card: #121722;
-    --card-2: #181e2c;
-    --line: #2a3348;
-    --text: #e8edf7;
-    --muted: #8b95a8;
-    --long: #3dd68c;
-    --short: #ff5d73;
+    --bg: #0a1628;
+    --bg-elevated: #0d1c33;
+    --panel: #10243f;
+    --card: #10243f;
+    --card-2: #16376b;
+    --card-hover: #16376b;
+    --surface: #16376b;
+    --line: #23406e;
+    --border: #23406e;
+    --text: #e7eef8;
+    --text-secondary: #b7c6dc;
+    --muted: #8ea3c2;
+    --dim: #6e84a6;
+    --long: #1f9d62;
+    --short: #d64545;
+    --green: #1f9d62;
+    --red: #d64545;
     --accent: #8eb4ff;
-    --warn: #e6c36a;
+    --gold: #8eb4ff;
+    --cyan: #8eb4ff;
+    --blue: #4c7dbe;
+    --purple: #4c7dbe;
+    --warn: #d7c27a;
+    --yellow: #d7c27a;
+}
+
+.market-error {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 16px;
+    background: #3a1c24;
+    color: #f3d5d5;
+    border-bottom: 1px solid #d64545;
+    font-size: 13px;
+}
+.market-error[hidden] { display: none; }
+.toast-container {
+    top: auto !important;
+    right: auto !important;
+    left: 292px;
+    bottom: 92px;
+}
+
+.market-error button {
+    background: transparent;
+    color: #f3d5d5;
+    border: 1px solid #d64545;
+    border-radius: 8px;
+    padding: 6px 10px;
 }
 
 @media (min-width: 1100px) {
@@ -30,7 +71,7 @@
         align-items: center;
         gap: 16px;
         padding: 0 16px;
-        background: #0e1320;
+        background: #0a1628 !important;
         border-bottom: 1px solid var(--line);
     }
 
@@ -231,6 +272,12 @@
         color: var(--text);
         border: 1px solid var(--line);
         border-radius: 16px;
+    }
+}
+
+@media (max-width: 1440px) and (min-width: 1100px) {
+    main.main.trading-layout {
+        grid-template-columns: 220px minmax(0, 1fr) 300px !important;
     }
 }
 

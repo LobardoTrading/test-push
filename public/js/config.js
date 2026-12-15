@@ -88,7 +88,7 @@ const CONFIG = {
         red: '#f43f5e',
         yellow: '#f0c648',
         orange: '#f09848',
-        purple: '#b07aff',
+        purple: '#3d6fad',
     },
 
     // Local Storage Keys
@@ -111,7 +111,7 @@ const CONFIG = {
             wick: '#555555',
             ema9: '#5ebbff',
             ema21: '#f09848',
-            ema50: '#b07aff',
+            ema50: '#3d6fad',
             volume: 'rgba(0, 212, 255, 0.08)',
             tp: '#10b981',
             sl: '#f43f5e',

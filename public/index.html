@@ -31,8 +31,12 @@
 
     <div class="ambient-bg"></div>
     <div class="noise-overlay"></div>
+    <div id="marketError" class="market-error" hidden>
+        <span id="marketErrorText">No pude leer el mercado.</span>
+        <button type="button" id="marketRetry">Reintentar</button>
+    </div>
     <div class="onboarding" id="onboarding">
-        <p>Es paper: no manda órdenes. El foco es el short. Analizar lee la última vela cerrada y no debería cambiar hasta que cierre la siguiente. El backtest te dice si ese short viene ganando de verdad.</p>
+        <p>Es simulado. No se envían órdenes. El lado por defecto es short. Analizar usa la última vela cerrada y se mantiene hasta que cierre la siguiente.</p>
         <button type="button" id="onboardingDismiss">Entendido</button>
     </div>
 
@@ -91,7 +95,7 @@
             <div class="trading-header">
                 <div class="symbol-info-compact">
                     <span class="symbol-name" id="symbolName">BTCUSDT</span>
-                    <span class="symbol-price" id="currentPrice">$0.00</span>
+                    <span class="symbol-price" id="currentPrice">—</span>
                     <span class="symbol-change" id="priceChange">0.00%</span>
                 </div>
                 <div class="trading-controls">
@@ -215,8 +219,8 @@
             <div class="sidebar-content active" id="sidebar-analysis">
                 <section class="backtest-card" id="backtestMount">
                     <div class="backtest-head">
-                        <h3>¿El short tiene edge?</h3>
-                        <button type="button" class="btn btn-sm" id="btnBacktest">Correr backtest</button>
+                        <h3>Resultado del short en el pasado</h3>
+                        <button type="button" class="btn btn-sm" id="btnBacktest">Medir el short</button>
                     </div>
                     <div id="backtestResult"></div>
                 </section>

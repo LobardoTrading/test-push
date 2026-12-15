@@ -29,26 +29,21 @@ const SignalPipeline = {
     /** Análisis maestro: analiza ambas direcciones y retorna decisión unificada */
     async analyze(symbol, options = {}) {
         const { leverage, timeframe, temperature = 'normal' } = options;
-        const cacheKey = `${symbol}_${leverage}_${timeframe}`;
+        const side = options.side === 'LONG' ? 'LONG' : 'SHORT';
+        const cacheKey = `${symbol}_${side}_${timeframe}`;
 
-        // Check cache — si el mismo symbol fue analizado hace menos de 12s, reusar
         const cached = this._cache[cacheKey];
-        if (cached && (Date.now() - cached.time) < this._CACHE_TTL) {
-            console.log(`⚡ ${symbol}: usando cache (${((Date.now() - cached.time) / 1000).toFixed(1)}s ago)`);
-            return JSON.parse(JSON.stringify(cached.result)); // Deep copy
+        if (cached && cached.result && cached.result.next_update_at && Date.now() < cached.result.next_update_at) {
+            return JSON.parse(JSON.stringify(cached.result));
         }
         const startTime = Date.now();
 
         try {
-            // PASO 1: Analizar ambas direcciones via API backend
-            const [longR, shortR] = await Promise.all([
-                API.analyze(symbol, 'LONG', leverage, timeframe),
-                API.analyze(symbol, 'SHORT', leverage, timeframe)
-            ]);
-
-            let result = this._pickBestDirection(longR, shortR, symbol);
+            let result = await API.analyze(symbol, side, leverage, timeframe);
             if (!result) {
-                EventFeed.log('pipeline', '⚫', `${symbol}: Sin señal en ninguna dirección`);
+                if (typeof EventFeed !== 'undefined') {
+                    EventFeed.log('pipeline', '·', `${symbol}: sin señal`);
+                }
                 return null;
             }
 
@@ -87,10 +82,10 @@ const SignalPipeline = {
             result._pipeline = {
                 analyzedAt: new Date().toISOString(),
                 durationMs: Date.now() - startTime,
-                longDecision: longR?.decision || 'NULL',
-                longConf: longR?.confidence || 0,
-                shortDecision: shortR?.decision || 'NULL',
-                shortConf: shortR?.confidence || 0,
+                longDecision: side === 'LONG' ? (result.decision || 'NULL') : 'n/a',
+                longConf: side === 'LONG' ? (result.confidence || 0) : 0,
+                shortDecision: side === 'SHORT' ? (result.decision || 'NULL') : 'n/a',
+                shortConf: side === 'SHORT' ? (result.confidence || 0) : 0,
                 chosenDirection: result.direction,
                 smartEngineFiltered: smartFiltered,
                 alignment: alignment,
@@ -110,15 +105,16 @@ const SignalPipeline = {
             );
 
             // Guardar en cache
-            this._cache[cacheKey] = { result, time: Date.now() };
+            this._cache[cacheKey] = { result, time: Date.now(), candle: result.signal_candle_open || null };
 
             return result;
 
         } catch (e) {
             console.error(`SignalPipeline.analyze ${symbol}:`, e);
-            EventFeed.log('error', '❌', `Pipeline ${symbol}: ${e.message}`);
-            // Fallback: intentar solo LONG
-            try { return await API.analyze(symbol, 'LONG', leverage, timeframe); }
+            if (typeof EventFeed !== 'undefined') {
+                EventFeed.log('error', '·', `Pipeline ${symbol}: ${e.message}`);
+            }
+            try { return await API.analyze(symbol, side, leverage, timeframe); }
             catch (e2) { return null; }
         }
     },

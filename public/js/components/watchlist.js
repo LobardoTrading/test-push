@@ -150,7 +150,7 @@ const Watchlist = {
                 <button class="wl-filter ${this._filterMode === 'losers' ? 'active' : ''}" onclick="Watchlist.setFilter('losers')">📉 Bottom</button>
                 <button class="wl-filter ${this._filterMode === 'all' ? 'active' : ''}" onclick="Watchlist.setFilter('all')">All</button>
             </div>
-            <div class="wl-count">${symbols.length} ${searching ? 'resultados' : 'pares'}</div>
+            <div class="wl-count">${symbols.length} ${searching ? 'resultados' : 'pares'}${this._listNote ? `. ${this._listNote}` : ''}</div>
             <div class="wl-list">
                 ${symbols.length === 0 ? this._renderEmpty() : symbols.map(s => this._renderItem(s)).join('')}
             </div>
@@ -159,6 +159,7 @@ const Watchlist = {
 
     _getFilteredSymbols() {
         let list = [];
+        this._listNote = '';
         const searching = this._searchQuery.length > 0;
 
         if (searching) {
@@ -166,13 +167,18 @@ const Watchlist = {
         } else if (this._filterMode === 'favorites') {
             list = this._favorites;
         } else if (this._filterMode === 'all') {
+            this._listNote = this._allSymbols.length > 100
+                ? `Se muestran 100 de ${this._allSymbols.length}`
+                : '';
             list = this._allSymbols.slice(0, 100);
         } else if (this._filterMode === 'gainers') {
+            this._listNote = 'Se muestran 30';
             list = Object.entries(this._tickers)
                 .sort((a, b) => b[1].change - a[1].change)
                 .slice(0, 30)
                 .map(([s]) => s);
         } else if (this._filterMode === 'losers') {
+            this._listNote = 'Se muestran 30';
             list = Object.entries(this._tickers)
                 .sort((a, b) => a[1].change - b[1].change)
                 .slice(0, 30)
@@ -186,8 +192,9 @@ const Watchlist = {
         const ticker = this._tickers[symbol] || State.prices[symbol] || {};
         const isActive = symbol === State.symbol;
         const isFav = this._favorites.includes(symbol);
-        const change = ticker.change || 0;
-        const isUp = change >= 0;
+        const hasPrice = typeof ticker.price === 'number' && ticker.price > 0;
+        const change = hasPrice ? (ticker.change || 0) : null;
+        const isUp = (change || 0) >= 0;
 
         return `
             <div class="wl-item ${isActive ? 'active' : ''}" onclick="Watchlist.selectSymbol('${symbol}')">
@@ -197,9 +204,9 @@ const Watchlist = {
                 </button>
                 <div class="wl-symbol">${symbol}</div>
                 <div class="wl-data">
-                    <div class="wl-price">$${Utils.formatPrice(ticker.price || 0)}</div>
-                    <div class="wl-change ${isUp ? 'up' : 'down'}">
-                        ${isUp ? '+' : ''}${change.toFixed(2)}%
+                    <div class="wl-price">${hasPrice ? '$' + Utils.formatPrice(ticker.price) : 'sin precio'}</div>
+                    <div class="wl-change ${hasPrice ? (isUp ? 'up' : 'down') : ''}">
+                        ${hasPrice ? `${isUp ? '+' : ''}${change.toFixed(2)}%` : '—'}
                     </div>
                 </div>
             </div>

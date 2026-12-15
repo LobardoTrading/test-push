@@ -27,16 +27,16 @@ FUTURES_HOSTS = [
 
 # Fallback: Spot API (si Futures falla)
 SPOT_HOSTS = [
+    "data-api.binance.vision",
     "api.binance.com",
     "api1.binance.com",
     "api2.binance.com",
     "api3.binance.com",
     "api4.binance.com",
-    "data-api.binance.vision",
 ]
 
 
-def _fetch_with_fallback(hosts, path, ctx, timeout=10):
+def _fetch_with_fallback(hosts, path, ctx, timeout=6):
     """Intenta múltiples hosts de Binance hasta que uno responda"""
     last_error = None
     for host in hosts:
