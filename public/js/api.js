@@ -197,8 +197,12 @@ const DataService = {
 
         try {
             const data = await API.getPrices();
+            if (!data || data.error) throw new Error(data && data.error || 'prices');
             // Soportar nuevo formato {data, source} y formato legacy
             const prices = data.data || data;
+            if (!prices || prices.error || typeof prices.price === 'number') {
+                throw new Error('Respuesta de precios inválida');
+            }
             State.updatePrices(prices);
             this._failCount = 0;
         } catch (error) {

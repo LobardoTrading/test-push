@@ -40,6 +40,7 @@ const Lab = {
             Header.updateLabCount();
         }
         this._startRadar();
+        this._bindVisibilityResume();
 
         // FIX: Suscribirse a precios para actualizar PnL de bots en tiempo real
         this._pnlUpdatePending = false;
@@ -245,6 +246,18 @@ const Lab = {
         }
     },
 
+    /** Bot ticks live in this tab. When it is closed they stop; opening it again restarts saved bots. */
+    _bindVisibilityResume() {
+        if (this._visibilityBound) return;
+        this._visibilityBound = true;
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) return;
+            this._getBots().filter(b => b.status === 'running').forEach(bot => {
+                this._botCheck(bot.id);
+            });
+        });
+    },
+
     // === STORAGE ===
 
     _getBots() {
@@ -252,9 +265,15 @@ const Lab = {
         catch (e) { return []; }
     },
 
-    _saveBots(bots) {
+    _saveBots(bots, sync) {
         try { localStorage.setItem(this._STORAGE_KEY, JSON.stringify(bots)); }
         catch (e) { console.error('Error saving bots:', e); }
+        if (sync && typeof CloudSync !== 'undefined') CloudSync.markDirty('agents');
+    },
+
+    _shouldSync(updates) {
+        const keys = ['trades', 'knowledge', 'learned', 'positions', 'currentBalance', 'stats', 'status', 'wallet', 'temperature', 'symbol', 'name', 'mode'];
+        return Object.keys(updates || {}).some(k => keys.includes(k));
     },
 
     _getBot(id) { return this._getBots().find(b => b.id === id); },
@@ -264,7 +283,7 @@ const Lab = {
         const idx = bots.findIndex(b => b.id === id);
         if (idx === -1) return null;
         Object.assign(bots[idx], updates);
-        this._saveBots(bots);
+        this._saveBots(bots, this._shouldSync(updates));
         return bots[idx];
     },
 
@@ -327,6 +346,7 @@ const Lab = {
                     if (data.riskConfig) localStorage.setItem('tp_risk_config', JSON.stringify(data.riskConfig));
                     if (data.smartHistory) localStorage.setItem('tp_smart_history', JSON.stringify(data.smartHistory));
                     if (data.eventLog) localStorage.setItem('tp_event_log', JSON.stringify(data.eventLog));
+                    if (typeof CloudSync !== 'undefined') CloudSync.markDirty('import');
 
                     // Restart
                     const imported = data.bots;
@@ -666,13 +686,13 @@ const Lab = {
             id: 'bot_' + Date.now().toString(36) + Math.random().toString(36).substr(2, 4),
             name, symbol, mode, temperature,
             initialWallet: wallet, initialBalance: wallet, currentBalance: wallet,
-            status: 'idle', positions: [], trades: [], knowledge: [],
+            status: 'idle', positions: [], trades: [], knowledge: [], learned: {},
             stats: { trades: 0, wins: 0, losses: 0, totalPnl: 0 },
             checksRun: 0, lastCheck: null, createdAt: new Date().toISOString()
         };
 
         bots.push(bot);
-        this._saveBots(bots);
+        this._saveBots(bots, true);
         document.getElementById('labCreateModal')?.remove();
         this.render();
         Utils.showNotification(`🧪 Bot "${name}" creado`, 'success');
@@ -702,7 +722,7 @@ const Lab = {
         if (!bot) return;
         if (bot.status === 'running') this.stopBot(id);
         if ((bot.positions || []).length > 0) { Utils.showNotification('Cerrá las posiciones primero', 'warning'); return; }
-        this._saveBots(this._getBots().filter(b => b.id !== id));
+        this._saveBots(this._getBots().filter(b => b.id !== id), true);
         this.render();
         Header.updateLabCount();
         Utils.showNotification(`🗑 Bot "${bot.name}" eliminado`, 'info');
@@ -773,7 +793,7 @@ const Lab = {
         // Force close any positions
         this._forceCloseAllPositions(id);
         // Delete permanently
-        this._saveBots(this._getBots().filter(b => b.id !== id));
+        this._saveBots(this._getBots().filter(b => b.id !== id), true);
         this.render();
         Header.updateLabCount();
         Utils.showNotification(`🗑 Bot "${bot.name}" eliminado permanentemente`, 'info');
@@ -1001,6 +1021,8 @@ const Lab = {
 
         // Knowledge-based filtering via LearningEngine
         if (typeof LearningEngine !== 'undefined') {
+            // evaluate() is synchronous. Awaiting a Promise here used to make
+            // learn.allowed undefined and block every entry.
             const learn = LearningEngine.evaluate(bot, result);
             if (!learn.allowed) {
                 console.log(`🧠 ${bot.name}: skip — ${learn.reason}`);
@@ -1644,6 +1666,11 @@ const Lab = {
         // FIX: Increased from 50 to 200 — need more samples for statistical learning
         if (knowledge.length > 200) knowledge.splice(0, knowledge.length - 200);
         this._updateBot(botId, { knowledge });
+
+        const updated = this._getBot(botId);
+        if (updated && typeof LearningEngine !== 'undefined' && LearningEngine.noteClosedTrade) {
+            LearningEngine.noteClosedTrade(updated);
+        }
     },
 
     showKnowledge(botId) {

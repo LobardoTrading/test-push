@@ -85,7 +85,7 @@ const ClientAnalyzer = {
             symbol: symbol,
             direction: finalDirection,
             decision: decision,
-            confidence: Math.min(95, Math.max(20, score)),
+            confidence: Math.round(Math.min(95, Math.max(20, score))),
             price: price,
             tp: tp,
             sl: sl,

@@ -7,7 +7,7 @@ const CONFIG = {
 
     // App Info
     APP_NAME: 'TheRealShortShady',
-    VERSION: '4.2.0',
+    VERSION: '4.5.0',
 
     // API Endpoints
     API: {

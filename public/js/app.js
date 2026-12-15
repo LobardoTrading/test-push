@@ -16,6 +16,10 @@ const App = {
         try {
             this._showLoading(true);
 
+            if (typeof CloudSync !== 'undefined') {
+                await CloudSync.hydrate();
+            }
+
             const components = [
                 { name: 'EventFeed', module: typeof EventFeed !== 'undefined' ? EventFeed : null },
                 { name: 'RiskManager', module: typeof RiskManager !== 'undefined' ? RiskManager : null },
@@ -123,6 +127,7 @@ const App = {
             }
             // Risk Manager is now in Settings modal
             this._showLoading(false);
+            if (typeof CloudSync !== 'undefined') CloudSync.updateBadge();
 
             console.log('✅ Application initialized successfully');
             Utils.showNotification(`TheRealShortShady v${CONFIG.VERSION} listo`, 'success', 3000);
@@ -165,6 +170,7 @@ const App = {
 
         window.addEventListener('beforeunload', () => {
             State.saveImmediate();
+            if (typeof CloudSync !== 'undefined') CloudSync.flush();
         });
 
         window.addEventListener('unhandledrejection', (e) => {

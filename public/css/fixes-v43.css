@@ -2,6 +2,21 @@
    FIXES v4.3 — Position Config + Risk Manager
    ======================================== */
 
+.lab-loop-note {
+    margin: 8px 0 0;
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--dim, #8b93a7);
+}
+
+.cloud-badge {
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    opacity: 0.9;
+    border: 1px solid rgba(0, 212, 255, 0.35);
+    color: #7ee0ff;
+}
+
 /* === POSITION CONFIG — Compact Bar === */
 
 .pcfg {

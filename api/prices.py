@@ -3,9 +3,22 @@ import json
 import urllib.request
 import ssl
 
-# Tokens soportados (POL reemplaza MATIC desde sept 2023)
-SYMBOLS = ['BTC', 'ETH', 'BNB', 'SOL', 'XRP', 'ADA', 'DOGE', 'AVAX',
-           'DOT', 'LINK', 'POL', 'LTC', 'ARB', 'OP', 'INJ']
+# Leveraged token suffixes (BTCUP, ETHDOWN). Substring checks would drop JUP.
+_KEEP_1000 = {
+    '1000PEPE', '1000SHIB', '1000FLOKI', '1000BONK', '1000SATS',
+    '1000LUNC', '1000XEC', '1000RATS',
+}
+
+
+def _skip_base(base):
+    if base in _KEEP_1000:
+        return False
+    if '1000' in base or 'HALF' in base:
+        return True
+    for tag in ('DOWN', 'BULL', 'BEAR', 'UP'):
+        if base.endswith(tag) and len(base) > len(tag) + 2:
+            return True
+    return False
 
 # Binance FUTURES endpoints (USD-M)
 FUTURES_HOSTS = [
@@ -57,17 +70,23 @@ class handler(BaseHTTPRequestHandler):
 
             result = {}
             for t in data:
-                if t['symbol'].endswith('USDT'):
-                    s = t['symbol'].replace('USDT', '')
-                    if s in SYMBOLS:
-                        result[s] = {
-                            'price': float(t['lastPrice']),
-                            'change': float(t['priceChangePercent']),
-                            'volume': float(t['quoteVolume']),
-                            'high24h': float(t['highPrice']),
-                            'low24h': float(t['lowPrice']),
-                            'source': source,
-                        }
+                sym = t.get('symbol') or ''
+                if not sym.endswith('USDT'):
+                    continue
+                base = sym[:-4]
+                if not base or _skip_base(base):
+                    continue
+                price = float(t.get('lastPrice') or 0)
+                if price <= 0:
+                    continue
+                result[base] = {
+                    'price': price,
+                    'change': float(t.get('priceChangePercent') or 0),
+                    'volume': float(t.get('quoteVolume') or 0),
+                    'high24h': float(t.get('highPrice') or 0),
+                    'low24h': float(t.get('lowPrice') or 0),
+                    'source': source,
+                }
 
             self._send_json(200, result)
 

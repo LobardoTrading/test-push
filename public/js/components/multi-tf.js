@@ -88,8 +88,8 @@ const MultiTF = {
         }
 
         try {
-            const fullSymbol = symbol.includes('USDT') ? symbol : symbol + 'USDT';
-            const candles = await API.getKlines(fullSymbol, tf, 100);
+            const base = String(symbol || 'BTC').toUpperCase().replace(/USDT$/, '');
+            const candles = await API.getKlines(base, tf, 100);
             this._cache[key] = { data: candles, time: Date.now() };
             return candles;
         } catch (e) {

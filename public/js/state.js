@@ -75,7 +75,7 @@ const State = {
 
         // Cargar último símbolo y modo seleccionado
         const savedSymbol = this._load('tp_symbol');
-        if (savedSymbol && CONFIG.TOKENS[savedSymbol]) {
+        if (savedSymbol && /^[A-Z0-9]{2,20}$/.test(savedSymbol)) {
             this.symbol = savedSymbol;
         }
 
@@ -178,6 +178,8 @@ const State = {
             this._store('tp_symbol', this.symbol);
             this._store('tp_mode', this.mode);
             this._store('tp_timeframe', this.timeframe);
+            this._store('tp_maxPositions', String(this.maxPositions));
+            if (typeof CloudSync !== 'undefined') CloudSync.markDirty('state');
         }, 300);
     },
 
@@ -186,6 +188,11 @@ const State = {
         if (this._saveTimeout) clearTimeout(this._saveTimeout);
         this._store(CONFIG.STORAGE.BALANCE, this.balance.toString());
         this._store(CONFIG.STORAGE.POSITIONS, JSON.stringify(this.positions));
+        this._store('tp_symbol', this.symbol);
+        this._store('tp_mode', this.mode);
+        this._store('tp_timeframe', this.timeframe);
+        this._store('tp_maxPositions', String(this.maxPositions));
+        if (typeof CloudSync !== 'undefined') CloudSync.markDirty('state');
     },
 
     // ==========================================
@@ -246,7 +253,10 @@ const State = {
 
     /** Precio actual del símbolo seleccionado */
     getCurrentPrice() {
-        return this.prices[this.symbol]?.price || 0;
+        const quoted = this.prices[this.symbol]?.price;
+        if (quoted > 0) return quoted;
+        const last = this.candles && this.candles.length ? this.candles[this.candles.length - 1].c : 0;
+        return last || 0;
     },
 
     /** Cambio 24h del símbolo seleccionado */
@@ -303,7 +313,8 @@ const State = {
 
     /** Actualizar precios */
     updatePrices(prices) {
-        this.prices = prices;
+        if (!prices || typeof prices !== 'object' || Array.isArray(prices)) return;
+        this.prices = { ...this.prices, ...prices };
         this.lastUpdate = new Date();
         this.set('isConnected', true);
         this._notify('prices', prices);

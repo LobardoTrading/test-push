@@ -44,6 +44,7 @@ const RiskManager = {
         try {
             localStorage.setItem('tp_risk_config', JSON.stringify(this._config));
         } catch(e) {}
+        if (typeof CloudSync !== 'undefined') CloudSync.markDirty('risk');
         console.log(`🛡️ RiskManager: ${key} = ${value}`);
     },
 

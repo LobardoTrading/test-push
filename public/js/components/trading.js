@@ -188,6 +188,12 @@ const Trading = {
 
             State.set('analysis', result);
 
+            const mini = document.getElementById('analysisResult');
+            if (mini) {
+                const conf = result.confidence != null ? `${Math.round(result.confidence)}%` : '';
+                mini.textContent = `${result.decision || ''} ${result.direction || ''} ${conf}`.trim();
+            }
+
             // Render analysis panel
             if (typeof Analysis !== 'undefined' && Analysis.render) {
                 await Analysis.render(result);
@@ -685,11 +691,18 @@ const Trading = {
             return;
         }
 
-        // Use position config panel values
+        // The visible order ticket is #orderMargin / #orderLeverage.
+        // _posConfig is only used when the optional config panel is mounted.
         const c = this._posConfig;
-        const leverage = c.leverage;
+        const levEl = document.getElementById('orderLeverage');
+        const marginEl = document.getElementById('orderMargin');
+        const leverage = levEl
+            ? Math.max(1, Math.min(125, parseInt(levEl.value, 10) || c.leverage))
+            : c.leverage;
         let margin;
-        if (c.marginMode === 'percent') {
+        if (marginEl && marginEl.value !== '') {
+            margin = parseFloat(marginEl.value);
+        } else if (c.marginMode === 'percent') {
             margin = State.balance * (c.marginPercent / 100);
         } else {
             margin = Math.min(c.marginFixed, State.balance);
@@ -859,6 +872,11 @@ const Trading = {
             if (history.length > 500) history.splice(0, history.length - 500);
             localStorage.setItem(key, JSON.stringify(history));
             State._notify('tradeHistory', history);
+            if (typeof CloudSync !== 'undefined') CloudSync.markDirty('trade');
+
+            if (typeof LearningEngine !== 'undefined' && LearningEngine.noteManualTrade) {
+                LearningEngine.noteManualTrade(trade);
+            }
 
             // Verify prediction accuracy for learning
             const predictionResult = this._verifyPrediction(trade);

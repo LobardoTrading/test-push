@@ -15,6 +15,7 @@ const Scanner = {
         this._initialized = true;
 
         console.log('🔍 Scanner: Initializing...');
+        this._bindSidebarTabs();
 
         // Fetch all Binance Futures symbols
         await this._fetchAllSymbols();
@@ -25,48 +26,25 @@ const Scanner = {
         // Auto-refresh
         setInterval(() => this.refresh(), this._SCAN_INTERVAL);
 
-        // Bind sidebar tabs
-        this._bindSidebarTabs();
-
         console.log(`🔍 Scanner: Initialized with ${this._allSymbols.length} symbols`);
     },
 
     async _fetchAllSymbols() {
         try {
-            const response = await fetch('https://fapi.binance.com/fapi/v1/exchangeInfo');
+            const response = await fetch('/api/symbols');
             const data = await response.json();
-
-            this._allSymbols = data.symbols
-                .filter(s => s.status === 'TRADING' && s.quoteAsset === 'USDT')
-                .map(s => ({
-                    symbol: s.symbol,
-                    baseAsset: s.baseAsset,
-                    onboardDate: s.onboardDate || 0,
-                    pricePrecision: s.pricePrecision,
-                    quantityPrecision: s.quantityPrecision
-                }));
-
-            // Update CONFIG.TOKENS dynamically
-            this._updateConfigTokens();
-
+            if (!response.ok || data.error) throw new Error(data.error || 'symbols');
+            this._allSymbols = (data.symbols || []).map(s => ({
+                symbol: s.pair,
+                baseAsset: s.symbol,
+                onboardDate: s.onboardDate || 0,
+                price: s.price,
+                change: s.change,
+                volume: s.volume
+            }));
         } catch (e) {
             console.error('Scanner: Failed to fetch symbols', e);
         }
-    },
-
-    _updateConfigTokens() {
-        // Add new symbols to CONFIG.TOKENS if not present
-        this._allSymbols.forEach(s => {
-            const base = s.baseAsset;
-            if (!CONFIG.TOKENS[base]) {
-                CONFIG.TOKENS[base] = {
-                    name: base,
-                    grade: 'C',
-                    sector: 'Unknown',
-                    maxLev: 20
-                };
-            }
-        });
     },
 
     async refresh() {
@@ -84,26 +62,21 @@ const Scanner = {
 
     async _scanVolatility() {
         try {
-            // Get 24h ticker for all symbols
-            const response = await fetch('https://fapi.binance.com/fapi/v1/ticker/24hr');
-            const tickers = await response.json();
-
-            // Calculate volatility score
-            this._volatilityData = tickers
-                .filter(t => t.symbol.endsWith('USDT'))
+            const response = await fetch('/api/symbols?mode=top_movers');
+            const data = await response.json();
+            if (!response.ok || data.error) throw new Error(data.error || 'movers');
+            this._volatilityData = (data.top_volatile || [])
+                .filter(t => t.volume > 1000000)
+                .slice(0, 20)
                 .map(t => ({
-                    symbol: t.symbol,
-                    price: parseFloat(t.lastPrice),
-                    change: parseFloat(t.priceChangePercent),
-                    volume: parseFloat(t.quoteVolume),
-                    high: parseFloat(t.highPrice),
-                    low: parseFloat(t.lowPrice),
-                    volatility: this._calcVolatility(t)
-                }))
-                .filter(t => t.volume > 1000000) // Min $1M volume
-                .sort((a, b) => b.volatility - a.volatility)
-                .slice(0, 20);
-
+                    symbol: t.pair,
+                    price: t.price,
+                    change: t.change,
+                    volume: t.volume,
+                    high: t.high,
+                    low: t.low,
+                    volatility: t.volatility
+                }));
         } catch (e) {
             console.error('Scanner: Volatility scan failed', e);
         }
@@ -130,26 +103,17 @@ const Scanner = {
             .sort((a, b) => b.onboardDate - a.onboardDate)
             .slice(0, 10);
 
-        // Get prices for new pairs
-        if (this._newPairs.length > 0) {
-            try {
-                const symbols = this._newPairs.map(p => p.symbol);
-                const response = await fetch('https://fapi.binance.com/fapi/v1/ticker/24hr');
-                const tickers = await response.json();
-
-                this._newPairs = this._newPairs.map(p => {
-                    const ticker = tickers.find(t => t.symbol === p.symbol);
-                    return {
-                        ...p,
-                        price: ticker ? parseFloat(ticker.lastPrice) : 0,
-                        change: ticker ? parseFloat(ticker.priceChangePercent) : 0,
-                        volume: ticker ? parseFloat(ticker.quoteVolume) : 0
-                    };
-                });
-            } catch (e) {
-                console.error('Scanner: New pairs price fetch failed', e);
-            }
-        }
+        // Prices already came from /api/symbols. Fill gaps from the price map.
+        this._newPairs = this._newPairs.map(p => {
+            const base = p.baseAsset;
+            const quoted = (State.prices && State.prices[base]) || {};
+            return {
+                ...p,
+                price: p.price || quoted.price || 0,
+                change: p.change != null ? p.change : (quoted.change || 0),
+                volume: p.volume || quoted.volume || 0
+            };
+        });
     },
 
     render() {

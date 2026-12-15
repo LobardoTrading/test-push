@@ -125,6 +125,7 @@ const SettingsModal = {
         if (!confirm('¿Borrar todo el historial de trades?')) return;
         try {
             localStorage.removeItem(CONFIG.STORAGE.HISTORY || 'tp_history');
+            if (typeof CloudSync !== 'undefined') CloudSync.purgeTrades();
             Utils.showNotification('Historial borrado', 'success');
             if (typeof TradeLog !== 'undefined') TradeLog.render();
         } catch (e) {

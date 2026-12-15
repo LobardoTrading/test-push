@@ -13,9 +13,10 @@ const LiquidityHeatmap = {
         if (!this._container) return;
 
         this.render();
+        this.update();
         this._updateInterval = setInterval(() => this.update(), 15000);
 
-        State.subscribe('currentSymbol', () => this.update());
+        State.subscribe('symbol', () => this.update());
 
         console.log('LiquidityHeatmap: Initialized');
     },
@@ -41,7 +42,8 @@ const LiquidityHeatmap = {
     },
 
     async _fetchOrderBook(symbol) {
-        const url = `https://fapi.binance.com/fapi/v1/depth?symbol=${symbol}&limit=50`;
+        const base = String(symbol || 'BTC').replace('USDT', '');
+        const url = `/api/depth?symbol=${encodeURIComponent(base)}&limit=50`;
         const response = await fetch(url);
         if (!response.ok) throw new Error('Failed to fetch order book');
 

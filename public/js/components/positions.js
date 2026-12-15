@@ -110,10 +110,15 @@ const Positions = {
         const distToSl = this._calcDist(price, pos.sl, pos.direction, 'sl');
         const liqDist = this._calcLiqDist(pos, price);
 
-        // Urgency indicators
-        const isNearTp = Math.abs(distToTp) < 1;
-        const isNearSl = Math.abs(distToSl) < 1;
-        const isNearLiq = liqDist < 5;
+        // Warn only after price has covered most of the planned distance.
+        // A tight stop (under 1%) or 20x liquidation (~5% away) is not "near" at entry.
+        const slNow = parseFloat(distToSl);
+        const tpNow = parseFloat(distToTp);
+        const plannedSl = pos.entry > 0 ? Math.abs(pos.sl - pos.entry) / pos.entry * 100 : slNow;
+        const plannedTp = pos.entry > 0 ? Math.abs(pos.tp - pos.entry) / pos.entry * 100 : tpNow;
+        const isNearTp = plannedTp > 0 && tpNow < plannedTp * 0.3;
+        const isNearSl = plannedSl > 0 && slNow < plannedSl * 0.3;
+        const isNearLiq = liqDist < 1.5;
 
         return `
             <div class="pos-card ${pnlClass}" data-id="${pos.id}" onclick="Positions.select('${pos.id}')">
@@ -692,6 +697,10 @@ const Positions = {
             history,
             confClass,
         };
+    },
+
+    calculatePnL(pos, currentPrice) {
+        return this._calcPnL(pos, currentPrice);
     },
 
     _calcPnL(pos, currentPrice) {

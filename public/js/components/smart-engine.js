@@ -34,6 +34,7 @@ const SmartEngine = {
         try {
             localStorage.setItem(this._STORAGE_KEY, JSON.stringify(this._analysisHistory));
         } catch(e) {}
+        if (typeof CloudSync !== 'undefined') CloudSync.markDirty('smart');
     },
 
     /** Record an analysis result */

@@ -169,6 +169,7 @@ const Autonomy = {
     _saveState() {
         try { localStorage.setItem(this._STORAGE_KEY, JSON.stringify(this.state)); }
         catch(e) {}
+        if (typeof CloudSync !== 'undefined') CloudSync.markDirty('autonomy');
     },
 
     // ═══════════════════════════════════════

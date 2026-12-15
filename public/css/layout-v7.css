@@ -4776,3 +4776,28 @@
 .pos-card:hover .pos-card-expand-hint {
     opacity: 1;
 }
+
+/* theme-v5.css forces a narrower .main grid with !important, and the
+   sidebars keep a larger fixed width, so they paint over the chart and
+   block the Scanner tab. This wins on desktop and keeps the columns inside
+   the viewport. */
+@media (min-width: 1025px) {
+    main.main.trading-layout {
+        display: grid !important;
+        grid-template-columns: 280px minmax(0, 1fr) 340px !important;
+        gap: 0 !important;
+        padding: 0 !important;
+        height: calc(100vh - 52px) !important;
+        overflow: hidden !important;
+    }
+
+    main.main.trading-layout > .sidebar,
+    main.main.trading-layout > .main-content {
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        height: 100% !important;
+        position: relative !important;
+        overflow: hidden !important;
+    }
+}

@@ -1,12 +1,12 @@
 from http.server import BaseHTTPRequestHandler
 import json
+import re
 import urllib.request
 import ssl
 from urllib.parse import urlparse, parse_qs
 
 VALID_INTERVALS = ['1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '1d', '1w']
-VALID_SYMBOLS = ['BTC', 'ETH', 'BNB', 'SOL', 'XRP', 'ADA', 'DOGE', 'AVAX',
-                 'DOT', 'LINK', 'POL', 'LTC', 'ARB', 'OP', 'INJ']
+SYMBOL_RE = re.compile(r'^[A-Z0-9]{2,20}$')
 MAX_LIMIT = 500
 
 # Binance FUTURES endpoints (USD-M)
@@ -44,10 +44,12 @@ class handler(BaseHTTPRequestHandler):
         try:
             query = parse_qs(urlparse(self.path).query)
             symbol = query.get('symbol', ['BTC'])[0].upper()
+            if symbol.endswith('USDT') and len(symbol) > 4:
+                symbol = symbol[:-4]
             interval = query.get('interval', ['15m'])[0]
             limit = min(int(query.get('limit', ['100'])[0]), MAX_LIMIT)
 
-            if symbol not in VALID_SYMBOLS:
+            if not SYMBOL_RE.match(symbol):
                 self._send_json(400, {'error': f'Symbol inválido: {symbol}'})
                 return
             if interval not in VALID_INTERVALS:

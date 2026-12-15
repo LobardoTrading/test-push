@@ -36,6 +36,7 @@ const Header = {
 
             <div class="header-right">
                 <span class="account-type paper">PAPER</span>
+                <span class="account-type cloud-badge" id="cloudSyncBadge" title="Persistencia del aprendizaje">LOCAL</span>
 
           <button class="header-lab-btn" onclick="Dashboard.toggle()" title="Cockpit (D)">
                     📊

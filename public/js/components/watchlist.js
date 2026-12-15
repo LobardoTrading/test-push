@@ -64,13 +64,20 @@ const Watchlist = {
 
     async _fetchSymbols() {
         try {
-            const response = await fetch('https://fapi.binance.com/fapi/v1/exchangeInfo');
+            const response = await fetch('/api/symbols');
             const data = await response.json();
-
-            this._allSymbols = data.symbols
-                .filter(s => s.status === 'TRADING' && s.quoteAsset === 'USDT')
-                .map(s => s.baseAsset);
-
+            if (!response.ok || data.error) throw new Error(data.error || 'symbols');
+            const list = data.symbols || [];
+            this._allSymbols = list.map(s => s.symbol);
+            list.forEach(s => {
+                this._tickers[s.symbol] = {
+                    price: s.price,
+                    change: s.change,
+                    volume: s.volume,
+                    high: s.high,
+                    low: s.low
+                };
+            });
             console.log(`📋 Watchlist: Loaded ${this._allSymbols.length} symbols`);
         } catch (e) {
             console.error('Watchlist: Failed to fetch symbols', e);
@@ -80,29 +87,20 @@ const Watchlist = {
 
     async _fetchTickers() {
         try {
-            const response = await fetch('https://fapi.binance.com/fapi/v1/ticker/24hr');
+            const response = await fetch('/api/prices');
             const data = await response.json();
-
-            data.forEach(t => {
-                if (t.symbol.endsWith('USDT')) {
-                    const base = t.symbol.replace('USDT', '');
-                    this._tickers[base] = {
-                        price: parseFloat(t.lastPrice),
-                        change: parseFloat(t.priceChangePercent),
-                        volume: parseFloat(t.quoteVolume),
-                        high: parseFloat(t.highPrice),
-                        low: parseFloat(t.lowPrice)
-                    };
-                }
+            if (!response.ok || data.error) throw new Error(data.error || 'prices');
+            const prices = data.data || data;
+            Object.entries(prices).forEach(([base, t]) => {
+                if (!t || typeof t.price !== 'number') return;
+                this._tickers[base] = {
+                    price: t.price,
+                    change: t.change || 0,
+                    volume: t.volume || 0,
+                    high: t.high24h ?? t.high,
+                    low: t.low24h ?? t.low
+                };
             });
-
-            // Update State.prices for compatibility
-            Object.entries(this._tickers).forEach(([symbol, data]) => {
-                if (!State.prices[symbol]) {
-                    State.prices[symbol] = data;
-                }
-            });
-
             if (this._loaded) this.render();
         } catch (e) {
             console.error('Watchlist: Failed to fetch tickers', e);
