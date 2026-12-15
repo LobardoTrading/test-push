@@ -397,16 +397,16 @@ const MultiTF = {
         let html = `
             <div class="mtf-section">
                 <div class="mtf-header">
-                    <span class="mtf-title">🔀 Multi-Timeframe</span>
+                    <span class="mtf-title">Varios marcos</span>
                     <span class="mtf-alignment" style="color:${alignColor}">${alignDir} · ${alignment.quality}</span>
                 </div>
 
                 <!-- Alignment gauge -->
                 <div class="mtf-gauge">
                     <div class="mtf-gauge-labels">
-                        <span style="color:#ef4444">BEAR</span>
-                        <span style="color:#eab308">NEUTRAL</span>
-                        <span style="color:#22c55e">BULL</span>
+                        <span style="color:#ef4444">Baja</span>
+                        <span style="color:#eab308">Neutro</span>
+                        <span style="color:#22c55e">Sube</span>
                     </div>
                     <div class="mtf-gauge-track">
                         <div class="mtf-gauge-center"></div>

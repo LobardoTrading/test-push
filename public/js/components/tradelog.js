@@ -73,19 +73,19 @@ const TradeLog = {
         container.innerHTML = `
             <div class="log-stats">
                 <div class="log-stat">
-                    <span class="log-stat-label">Trades</span>
+                    <span class="log-stat-label">Operaciones</span>
                     <span class="log-stat-value">${stats.trades}</span>
                 </div>
                 <div class="log-stat">
-                    <span class="log-stat-label">Win Rate</span>
+                    <span class="log-stat-label">Aciertos</span>
                     <span class="log-stat-value" style="color:${winRateColor}">${stats.winRate}%</span>
                 </div>
                 <div class="log-stat">
-                    <span class="log-stat-label">PnL Total</span>
+                    <span class="log-stat-label">Resultado</span>
                     <span class="log-stat-value" style="color:${stats.totalPnl >= 0 ? 'var(--green)' : 'var(--red)'}">${Utils.formatPnL(stats.totalPnl)}</span>
                 </div>
                 <div class="log-stat">
-                    <span class="log-stat-label">Profit Factor</span>
+                    <span class="log-stat-label">Factor</span>
                     <span class="log-stat-value" style="color:${pfColor}">${stats.profitFactor}</span>
                 </div>
             </div>
@@ -99,9 +99,9 @@ const TradeLog = {
                     <button class="log-filter-btn ${this._filter === 'all' ? 'active' : ''}"
                             onclick="TradeLog.setFilter('all')">Todos (${history.length})</button>
                     <button class="log-filter-btn ${this._filter === 'wins' ? 'active' : ''}"
-                            onclick="TradeLog.setFilter('wins')">Wins</button>
+                            onclick="TradeLog.setFilter('wins')">Aciertos</button>
                     <button class="log-filter-btn ${this._filter === 'losses' ? 'active' : ''}"
-                            onclick="TradeLog.setFilter('losses')">Losses</button>
+                            onclick="TradeLog.setFilter('losses')">Pérdidas</button>
                 </div>
                 <div class="log-export-btns">
                     <button class="log-export-btn" onclick="TradeLog.exportJSON()" title="Exportar JSON">JSON</button>
@@ -114,9 +114,9 @@ const TradeLog = {
                     <button class="log-source-btn ${this._sourceFilter === 'all' ? 'active' : ''}"
                             onclick="TradeLog.setSourceFilter('all')">Todos</button>
                     <button class="log-source-btn ${this._sourceFilter === 'manual' ? 'active' : ''}"
-                            onclick="TradeLog.setSourceFilter('manual')">🖱 Manual (${manualCount})</button>
+                            onclick="TradeLog.setSourceFilter('manual')">Manual (${manualCount})</button>
                     <button class="log-source-btn ${this._sourceFilter === 'watcher' ? 'active' : ''}"
-                            onclick="TradeLog.setSourceFilter('watcher')">👁 Watcher (${watcherCount})</button>
+                            onclick="TradeLog.setSourceFilter('watcher')">Vigilancia (${watcherCount})</button>
                 </div>
             ` : ''}
 
@@ -241,7 +241,7 @@ const TradeLog = {
                 ` : ''}
                 ${!t.hypothesis && !t.conclusion && !isWatcher ? `
                     <div class="log-note-block">
-                        <div class="log-note-text" style="color:var(--dim); font-style:italic">Sin notas para este trade</div>
+                        <div class="log-note-text" style="color:var(--dim); font-style:italic">Sin nota en esta operación</div>
                     </div>
                 ` : ''}
                 <div class="log-detail-grid">
@@ -298,7 +298,7 @@ const TradeLog = {
     exportJSON() {
         const history = this._getHistory();
         if (history.length === 0) {
-            Utils.showNotification('No hay trades para exportar', 'warning');
+            Utils.showNotification('No hay operaciones para exportar', 'warning');
             return;
         }
 
@@ -325,13 +325,13 @@ const TradeLog = {
         a.click();
         URL.revokeObjectURL(url);
 
-        Utils.showNotification(`Exportado: ${history.length} trades (JSON)`, 'success');
+        Utils.showNotification(`Exportadas ${history.length} operaciones`, 'success');
     },
 
     exportCSV() {
         const history = this._getHistory();
         if (history.length === 0) {
-            Utils.showNotification('No hay trades para exportar', 'warning');
+            Utils.showNotification('No hay operaciones para exportar', 'warning');
             return;
         }
 
@@ -365,7 +365,7 @@ const TradeLog = {
         a.click();
         URL.revokeObjectURL(url);
 
-        Utils.showNotification(`Exportado: ${history.length} trades (CSV)`, 'success');
+        Utils.showNotification(`Exportadas ${history.length} operaciones`, 'success');
     },
 
     // === INSIGHTS ===

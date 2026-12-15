@@ -52,7 +52,7 @@ const Header = {
                         ${Utils.formatCurrency(State.balance)}
                     </div>
                     <div class="balance-sub" id="equityDisplay">
-                        Equity: ${Utils.formatCurrency(State.getEquity())}
+                        Patrimonio: ${Utils.formatCurrency(State.getEquity())}
                     </div>
                 </div>
 
@@ -132,7 +132,7 @@ const Header = {
         const pnlEl = document.getElementById('openPnlDisplay');
         const equity = State.getEquity();
         const openPnl = State.getOpenPnL();
-        if (equityEl) equityEl.textContent = `Equity: ${Utils.formatCurrency(equity)}`;
+        if (equityEl) equityEl.textContent = `Patrimonio: ${Utils.formatCurrency(equity)}`;
         if (pnlEl) {
             pnlEl.textContent = Utils.formatPnL(openPnl);
             pnlEl.style.color = openPnl >= 0 ? 'var(--green)' : 'var(--red)';

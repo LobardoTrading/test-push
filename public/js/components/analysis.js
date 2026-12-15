@@ -200,7 +200,7 @@ const Analysis = {
                 <span class="detail-value" style="color:var(--gold)">${estTime.duration}</span>
             </div>
             <div class="detail-row" style="border-left:2px solid var(--gold);">
-                <span class="detail-label">Cierre estimado (BsAs)</span>
+                <span class="detail-label">Cierre estimado</span>
                 <span class="detail-value" style="color:var(--gold)">${estTime.closeAt}</span>
             </div>
 
@@ -210,19 +210,19 @@ const Analysis = {
                 <span class="detail-value">$${Utils.formatPrice(data.price)}</span>
             </div>
             <div class="detail-row">
-                <span class="detail-label">Take Profit</span>
+                <span class="detail-label">Objetivo</span>
                 <span class="detail-value text-green">$${Utils.formatPrice(data.tp)} <small>(${tpDist}%)</small></span>
             </div>
             <div class="detail-row">
-                <span class="detail-label">Stop Loss</span>
+                <span class="detail-label">Tope</span>
                 <span class="detail-value text-red">$${Utils.formatPrice(data.sl)} <small>(${slDist}%)</small></span>
             </div>
             <div class="detail-row">
-                <span class="detail-label">Leverage</span>
+                <span class="detail-label">Apalancamiento</span>
                 <span class="detail-value">${data.leverage}x</span>
             </div>
             <div class="detail-row">
-                <span class="detail-label">R:R Ratio</span>
+                <span class="detail-label">Relación</span>
                 <span class="detail-value" style="color:${parseFloat(rrRatio) >= 1.5 ? 'var(--green)' :
                     parseFloat(rrRatio) >= 1 ? 'var(--yellow)' : 'var(--red)'}">
                     ${rrRatio}:1
@@ -271,7 +271,8 @@ const Analysis = {
         try {
             closeAt = closeDate.toLocaleString('es-AR', {
                 timeZone: 'America/Argentina/Buenos_Aires',
-                weekday: 'short', hour: '2-digit', minute: '2-digit'
+                day: '2-digit', month: '2-digit',
+                hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
             });
         } catch (e) {
             closeAt = closeDate.toLocaleString('es-AR');

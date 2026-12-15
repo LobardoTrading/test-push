@@ -184,7 +184,7 @@ const Lab = {
                     <div class="radar-item-body">
                         <div class="radar-item-top">
                             <span class="radar-item-symbol">${op.symbol}</span>
-                            <span class="radar-item-dir" style="color:${dirColor}">${dirIcon} ${isEntry ? op.direction : 'WAIT'}</span>
+                            <span class="radar-item-dir" style="color:${dirColor}">${dirIcon} ${isEntry ? (op.direction === 'LONG' ? 'Largo' : 'Corto') : 'Esperar'}</span>
                             <span class="radar-item-conf" style="color:${sigColor}">${op.confidence}%</span>
                             <span class="radar-item-signal">${sigIcon}</span>
                         </div>
@@ -383,11 +383,11 @@ const Lab = {
             statsEl.innerHTML = `
                 <span>Bots: <b>${activeBots.length}</b></span>
                 <span>Corriendo: <b style="color:var(--green)">${running}</b></span>
-                <span>Trades: <b>${totalTrades}</b></span>
-                <span>PnL: <b style="color:${totalPnl >= 0 ? 'var(--green)' : 'var(--red)'}">${Utils.formatPnL(totalPnl)}</b></span>
+                <span>Operaciones: <b>${totalTrades}</b></span>
+                <span>Resultado: <b style="color:${totalPnl >= 0 ? 'var(--green)' : 'var(--red)'}">${Utils.formatPnL(totalPnl)}</b></span>
                 ${archiveBtn}
-                <button class="lab-io-btn" onclick="Lab.exportData()" title="Exportar datos">📥 Export</button>
-                <button class="lab-io-btn" onclick="Lab.importData()" title="Importar datos">📤 Import</button>
+                <button class="lab-io-btn" onclick="Lab.exportData()" title="Exportar datos">Exportar</button>
+                <button class="lab-io-btn" onclick="Lab.importData()" title="Importar datos">Importar</button>
             `;
         }
 
@@ -529,17 +529,17 @@ const Lab = {
                 <div class="lab-bot-info">
                     <span class="lab-bot-symbol">${bot.symbol}USDT</span>
                     <span class="lab-bot-temp" style="color:${temp.color}">${temp.label}</span>
-                    <span class="lab-bot-mode">${bot.mode}</span>
+                    <span class="lab-bot-mode">${(CONFIG.MODES[bot.mode] && CONFIG.MODES[bot.mode].name) || bot.mode}</span>
                 </div>
                 <div class="lab-bot-wallet">
-                    <div class="lab-bot-wallet-row"><span>Wallet</span><span style="font-weight:700">${Utils.formatCurrency(bot.currentBalance)}</span></div>
+                    <div class="lab-bot-wallet-row"><span>Capital</span><span style="font-weight:700">${Utils.formatCurrency(bot.currentBalance)}</span></div>
                     <div class="lab-bot-wallet-row"><span>Inicial</span><span>${Utils.formatCurrency(bot.initialWallet)}</span></div>
                     <div class="lab-bot-wallet-row"><span>Rendimiento</span><span style="color:${parseFloat(walletPct) >= 0 ? 'var(--green)' : 'var(--red)'}; font-weight:700">${walletPct}%</span></div>
                 </div>
                 <div class="lab-bot-stats-grid">
-                    <div class="lab-bot-stat"><div class="lab-bot-stat-val">${bot.stats?.trades || 0}</div><div class="lab-bot-stat-label">Trades</div></div>
-                    <div class="lab-bot-stat"><div class="lab-bot-stat-val" style="color:${parseInt(wr) >= 50 ? 'var(--green)' : 'var(--red)'}">${wr}%</div><div class="lab-bot-stat-label">Win Rate</div></div>
-                    <div class="lab-bot-stat"><div class="lab-bot-stat-val" style="color:${pnl >= 0 ? 'var(--green)' : 'var(--red)'}">${Utils.formatPnL(pnl)}</div><div class="lab-bot-stat-label">PnL</div></div>
+                    <div class="lab-bot-stat"><div class="lab-bot-stat-val">${bot.stats?.trades || 0}</div><div class="lab-bot-stat-label">Operaciones</div></div>
+                    <div class="lab-bot-stat"><div class="lab-bot-stat-val" style="color:${parseInt(wr) >= 50 ? 'var(--green)' : 'var(--red)'}">${wr}%</div><div class="lab-bot-stat-label">Aciertos</div></div>
+                    <div class="lab-bot-stat"><div class="lab-bot-stat-val" style="color:${pnl >= 0 ? 'var(--green)' : 'var(--red)'}">${Utils.formatPnL(pnl)}</div><div class="lab-bot-stat-label">Resultado</div></div>
                     <div class="lab-bot-stat"><div class="lab-bot-stat-val">${posCount}</div><div class="lab-bot-stat-label">Abiertas</div></div>
                 </div>
                 ${(bot.trades || []).length >= 2 ? `
@@ -571,7 +571,7 @@ const Lab = {
                                     ${p.direction === 'LONG' ? '▲' : '▼'} ${p.symbol} <b>${Utils.formatPnL(bpnl)}</b> (${bpnlPct}%)
                                 </div>
                                 <div class="lab-pos-details">
-                                    <span>Entry $${Utils.formatPrice(p.entry)}</span>
+                                    <span>Entrada $${Utils.formatPrice(p.entry)}</span>
                                     <span>Lev ${p.leverage}x</span>
                                     <span>Conf ${p.confidence}%</span>
                                     <span>⏱ ${elapsedStr}</span>
@@ -587,7 +587,7 @@ const Lab = {
                     </div>
                 ` : ''}
                 <div class="lab-bot-meta">
-                    <span>Checks: ${bot.checksRun || 0}</span>
+                    <span>Revisiones: ${bot.checksRun || 0}</span>
                     <span>${bot.lastCheck ? new Date(bot.lastCheck).toLocaleTimeString('es-AR', {hour:'2-digit',minute:'2-digit'}) : '--'}</span>
                 </div>
                 <div class="lab-bot-actions">
@@ -636,7 +636,7 @@ const Lab = {
                         </select>
                     </div>
                     <div class="setting-group">
-                        <label class="setting-label">Wallet Inicial (USDT)</label>
+                        <label class="setting-label">Capital inicial (USDT)</label>
                         <input type="number" id="labBotWallet" class="setting-input" value="100" min="10" max="100000" step="10">
                     </div>
                     <div class="setting-group">
@@ -654,7 +654,7 @@ const Lab = {
                         </div>
                     </div>
                     <div class="setting-actions">
-                        <button class="btn btn-analyze" onclick="Lab.createBot()">Crear Bot</button>
+                        <button class="btn btn-analyze" onclick="Lab.createBot()">Crear bot</button>
                         <button class="btn btn-short" onclick="document.getElementById('labCreateModal').remove()" style="flex:none; width:auto; padding:11px 20px;">Cancelar</button>
                     </div>
                 </div>
@@ -677,7 +677,7 @@ const Lab = {
         const tempBtn = document.querySelector('#labCreateModal .lab-temp-btn.active');
         const temperature = tempBtn ? tempBtn.dataset.temp : 'normal';
 
-        if (wallet < 10 || wallet > 100000) { Utils.showNotification('Wallet: $10 — $100,000', 'warning'); return; }
+        if (wallet < 10 || wallet > 100000) { Utils.showNotification('El capital va de 10 a 100.000', 'warning'); return; }
 
         const bots = this._getBots();
         if (bots.length >= 10) { Utils.showNotification('Máximo 10 bots', 'warning'); return; }
@@ -743,7 +743,7 @@ const Lab = {
             <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px;max-width:380px;width:90%;">
                 <div style="font-size:15px;font-weight:700;margin-bottom:8px;">🗑 Eliminar "${bot.name}"?</div>
                 <div style="font-size:12px;color:var(--text-secondary);margin-bottom:4px;">
-                    ${bot.stats?.trades || 0} trades · ${Utils.formatPnL(bot.stats?.totalPnl || 0)} PnL
+                    ${bot.stats?.trades || 0} operaciones · ${Utils.formatPnL(bot.stats?.totalPnl || 0)}
                 </div>
                 ${hasPositions ? `
                     <div style="font-size:11px;color:var(--red);margin-bottom:12px;padding:8px;background:var(--red-bg);border-radius:6px;">
@@ -1814,11 +1814,11 @@ const Lab = {
                     <span class="autonomy-stat-value">${activeBots}</span>
                 </div>
                 <div class="autonomy-stat">
-                    <span class="autonomy-stat-label">Auto Trades</span>
+                    <span class="autonomy-stat-label">Operaciones auto</span>
                     <span class="autonomy-stat-value">${status.stats.totalTrades}</span>
                 </div>
                 <div class="autonomy-stat">
-                    <span class="autonomy-stat-label">Win Rate</span>
+                    <span class="autonomy-stat-label">Aciertos</span>
                     <span class="autonomy-stat-value">${status.stats.winRate.toFixed(0)}%</span>
                 </div>
             `;
@@ -1838,7 +1838,7 @@ const Lab = {
         if (!grid) return;
 
         if (typeof MasterBots === 'undefined' || !MasterBots._masters || MasterBots._masters.length === 0) {
-            grid.innerHTML = '<div class="lab-empty" style="padding:20px; text-align:center; color:var(--dim); font-size:11px;">Sin MasterBots aún. Los bots con buen rendimiento se promueven automáticamente.</div>';
+            grid.innerHTML = '<div class="lab-empty" style="padding:20px; text-align:center; color:var(--dim); font-size:11px;">Todavía no hay bots maestros. Los que rinden pasan solos a esta lista.</div>';
             return;
         }
 
@@ -1849,15 +1849,15 @@ const Lab = {
                 </div>
                 <div class="master-card-stats">
                     <div class="master-stat">
-                        <span class="master-stat-label">Win Rate</span>
+                        <span class="master-stat-label">Aciertos</span>
                         <span class="master-stat-value" style="color:var(--green)">${((m.winRate || 0) * 100).toFixed(0)}%</span>
                     </div>
                     <div class="master-stat">
-                        <span class="master-stat-label">Trades</span>
+                        <span class="master-stat-label">Operaciones</span>
                         <span class="master-stat-value">${m.trades || 0}</span>
                     </div>
                     <div class="master-stat">
-                        <span class="master-stat-label">PnL</span>
+                        <span class="master-stat-label">Resultado</span>
                         <span class="master-stat-value" style="color:${(m.totalPnl || 0) >= 0 ? 'var(--green)' : 'var(--red)'}">
                             ${(m.totalPnl || 0) >= 0 ? '+' : ''}$${(m.totalPnl || 0).toFixed(2)}
                         </span>
@@ -1891,27 +1891,27 @@ const Lab = {
                 if (dbEl && stats) {
                     dbEl.innerHTML = `
                         <div class="learning-stat">
-                            <span class="learning-stat-label">Total Trades</span>
+                            <span class="learning-stat-label">Operaciones</span>
                             <span class="learning-stat-value">${stats.totalTrades || 0}</span>
                         </div>
                         <div class="learning-stat">
-                            <span class="learning-stat-label">Last 30 Days</span>
+                            <span class="learning-stat-label">Últimos 30 días</span>
                             <span class="learning-stat-value">${stats.last30DaysTrades || 0}</span>
                         </div>
                         <div class="learning-stat">
-                            <span class="learning-stat-label">Unique Symbols</span>
+                            <span class="learning-stat-label">Pares distintos</span>
                             <span class="learning-stat-value">${stats.uniqueSymbols || 0}</span>
                         </div>
                         <div class="learning-stat">
-                            <span class="learning-stat-label">Unique Bots</span>
+                            <span class="learning-stat-label">Bots distintos</span>
                             <span class="learning-stat-value">${stats.uniqueBots || 0}</span>
                         </div>
                     `;
                 }
             }).catch(() => {});
-            dbStatsHTML = '<div class="learning-stats-grid" id="labDbStats"><div style="color:var(--dim)">Loading...</div></div>';
+            dbStatsHTML = '<div class="learning-stats-grid" id="labDbStats"><div style="color:var(--dim)">Cargando.</div></div>';
         } else {
-            dbStatsHTML = '<div class="learning-stats-grid"><div style="color:var(--dim)">TradeDB not available</div></div>';
+            dbStatsHTML = '<div class="learning-stats-grid"><div style="color:var(--dim)">El archivo local no está listo.</div></div>';
         }
 
         // Learning Effectiveness
@@ -1921,15 +1921,15 @@ const Lab = {
                 effectivenessHTML = `
                     <div class="learning-effectiveness">
                         <div class="learning-eff-status ${effectiveness.isEffective ? 'effective' : 'neutral'}">
-                            ${effectiveness.isEffective ? '✅ Effective' : '⚠️ Neutral'}
+                            ${effectiveness.isEffective ? 'El filtro sirve' : 'El filtro es neutro'}
                         </div>
                         <div class="learning-eff-grid">
                             <div class="learning-stat">
-                                <span class="learning-stat-label">Blocked</span>
+                                <span class="learning-stat-label">Bloqueadas</span>
                                 <span class="learning-stat-value">${effectiveness.blocked} <small>(${effectiveness.blockedAccuracy})</small></span>
                             </div>
                             <div class="learning-stat">
-                                <span class="learning-stat-label">Allowed</span>
+                                <span class="learning-stat-label">Permitidas</span>
                                 <span class="learning-stat-value">${effectiveness.allowed} <small>(${effectiveness.allowedWinRate})</small></span>
                             </div>
                         </div>
@@ -1937,7 +1937,7 @@ const Lab = {
                     </div>
                 `;
             } else {
-                effectivenessHTML = '<div style="color:var(--dim); font-size:11px; text-align:center; padding:10px;">Collecting data... (need 20+ evaluations)</div>';
+                effectivenessHTML = '<div style="color:var(--dim); font-size:11px; text-align:center; padding:10px;">Faltan datos. Hacen falta 20 evaluaciones.</div>';
             }
 
             // Patterns from all bots
@@ -1962,7 +1962,7 @@ const Lab = {
                 `;
             }
         } else {
-            effectivenessHTML = '<div style="color:var(--dim); text-align:center;">LearningEngine not available</div>';
+            effectivenessHTML = '<div style="color:var(--dim); text-align:center;">El aprendizaje no está disponible.</div>';
         }
 
         container.innerHTML = `

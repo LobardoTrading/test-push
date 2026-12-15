@@ -25,7 +25,7 @@ const LearningStats = {
             <div class="ls-content">
                 <!-- Win Rate with Confidence -->
                 <div class="ls-row">
-                    <span class="ls-label">Win Rate</span>
+                    <span class="ls-label">Aciertos</span>
                     <span class="ls-value ${this._wrClass(stats.winRate)}">
                         ${(stats.winRate * 100).toFixed(1)}%
                         ${stats.ciLow !== null ? `<span class="ls-ci">[${(stats.ciLow * 100).toFixed(0)}-${(stats.ciHigh * 100).toFixed(0)}%]</span>` : ''}
@@ -34,7 +34,7 @@ const LearningStats = {
 
                 <!-- Sample Size -->
                 <div class="ls-row">
-                    <span class="ls-label">Trades</span>
+                    <span class="ls-label">Operaciones</span>
                     <span class="ls-value">
                         ${stats.totalTrades}
                         <span class="ls-sub">(${stats.effectiveSamples.toFixed(0)} eff)</span>
@@ -52,7 +52,7 @@ const LearningStats = {
 
                 <!-- Profit Factor -->
                 <div class="ls-row">
-                    <span class="ls-label">Profit Factor</span>
+                    <span class="ls-label">Factor de beneficio</span>
                     <span class="ls-value ${stats.profitFactor >= 1.5 ? 'good' : stats.profitFactor >= 1 ? 'neutral' : 'bad'}">
                         ${stats.profitFactor.toFixed(2)}
                     </span>
@@ -60,7 +60,7 @@ const LearningStats = {
 
                 <!-- Expectancy -->
                 <div class="ls-row">
-                    <span class="ls-label">Expectancy</span>
+                    <span class="ls-label">Expectativa</span>
                     <span class="ls-value ${stats.expectancy >= 0 ? 'positive' : 'negative'}">
                         ${stats.expectancy >= 0 ? '+' : ''}${stats.expectancy.toFixed(2)}%
                     </span>
@@ -68,9 +68,9 @@ const LearningStats = {
 
                 <!-- Auto-retrain Status -->
                 <div class="ls-row">
-                    <span class="ls-label">Retrain</span>
+                    <span class="ls-label">Próximo ajuste</span>
                     <span class="ls-value ls-retrain">
-                        ${stats.tradesUntilRetrain > 0 ? `En ${stats.tradesUntilRetrain} trades` : 'Listo'}
+                        ${stats.tradesUntilRetrain > 0 ? `En ${stats.tradesUntilRetrain} operaciones` : 'Listo'}
                     </span>
                 </div>
             </div>

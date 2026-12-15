@@ -112,7 +112,7 @@ const MasterBotsLive = {
             <div class="masterbots-panel-header">
                 <div class="masterbots-panel-title">
                     <span>🏆</span>
-                    <span>MasterBots</span>
+                    <span>Bots maestros</span>
                     <span class="masterbots-panel-symbol">${symbol}</span>
                 </div>
                 <div class="masterbots-consensus-badge ${consensus}">
@@ -188,7 +188,7 @@ const MasterBotsLive = {
             <div class="masterbots-panel-header">
                 <div class="masterbots-panel-title">
                     <span>🏆</span>
-                    <span>MasterBots</span>
+                    <span>Bots maestros</span>
                     <span class="masterbots-panel-symbol">${symbol}</span>
                 </div>
             </div>

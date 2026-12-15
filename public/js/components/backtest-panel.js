@@ -87,7 +87,9 @@ const BacktestPanel = {
             if (i >= cutoff) scored.push(trade);
             i = trade.exitIndex + 1;
         }
-        return this._metrics(scored);
+        const metrics = this._metrics(scored);
+        metrics.sample = seen.length;
+        return metrics;
     },
 
     _fillShort(bars, signalIndex) {
@@ -167,10 +169,11 @@ const BacktestPanel = {
     },
 
     _fmt(m) {
-        if (!m || !m.trades) return 'sin trades';
+        if (!m || !m.trades) return 'sin operaciones';
         const pct = (n) => `${(n * 100).toFixed(2)}%`;
-        const n = `${m.trades} ${m.trades === 1 ? 'trade' : 'trades'}`;
-        return `${n} · WR ${(m.winRate * 100).toFixed(0)}% · E ${pct(m.expectancy)} · PF ${m.profitFactor.toFixed(2)} · DD ${pct(m.maxDrawdown)}`;
+        const n = `${m.trades} ${m.trades === 1 ? 'operación' : 'operaciones'}`;
+        const low = m.trades < 5 ? ' · muestra chica' : '';
+        return `${n} · aciertos ${(m.winRate * 100).toFixed(0)}% · expectativa ${pct(m.expectancy)} · factor ${m.profitFactor.toFixed(2)} · caída ${pct(m.maxDrawdown)}${low}`;
     },
 
     _paint(report) {
@@ -181,15 +184,19 @@ const BacktestPanel = {
             weak: 'La expectativa del short es positiva, pero no le gana con claridad a las dos bases o la muestra es chica.',
             present: 'En este tramo el short le gana a las dos bases, con costos. Sigue siendo una muestra corta, no una garantía.',
         }[report.edge];
+        const learningNote = (report.learned.sample || 0) < 20
+            ? `<p class="bt-note">El aprendizaje no actuó: hacen falta 20 operaciones y hubo ${report.learned.sample || 0}.</p>`
+            : '';
         el.innerHTML = `
             <p class="bt-verdict bt-${report.edge}">${copy}</p>
             <ul class="bt-list">
-                <li><b>Short del motor</b> ${this._fmt(report.plain)}</li>
+                <li><b>Corto del motor</b> ${this._fmt(report.plain)}</li>
                 <li><b>Con aprendizaje</b> ${this._fmt(report.learned)}</li>
-                <li><b>Base RSI &gt; 70</b> ${this._fmt(report.rsi)}</li>
-                <li><b>Base EMA bajista</b> ${this._fmt(report.ema)}</li>
+                <li><b>Base RSI mayor a 70</b> ${this._fmt(report.rsi)}</li>
+                <li><b>Base de media bajista</b> ${this._fmt(report.ema)}</li>
             </ul>
-            <p class="bt-note">${report.bars} velas ${report.interval} de ${report.symbol}. Fee 0,05% por lado, slippage 0,02% por lado. El 40% inicial solo entrena. Si TP y SL caen en la misma vela, cuenta el SL.</p>
+            ${learningNote}
+            <p class="bt-note">${report.bars} velas ${report.interval} de ${report.symbol}. Comisión 0,05% por lado, deslizamiento 0,02% por lado. El 40% inicial solo entrena. Si el objetivo y el tope caen en la misma vela, cuenta el tope.</p>
         `;
     },
 };

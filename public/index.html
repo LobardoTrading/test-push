@@ -160,7 +160,7 @@
                                 <span class="input-suffix">USDT</span>
                             </div>
                             <div class="input-group">
-                                <label>Leverage</label>
+                                <label>Apalancamiento</label>
                                 <select id="orderLeverage">
                                     <option value="5">5x</option>
                                     <option value="10">10x</option>
@@ -181,9 +181,9 @@
                             </button>
                         </div>
                         <div class="order-info">
-                            <span>TP: <b id="orderTP">--</b></span>
-                            <span>SL: <b id="orderSL">--</b></span>
-                            <span>R:R: <b id="orderRR">--</b></span>
+                            <span>Objetivo: <b id="orderTP">--</b></span>
+                            <span>Tope: <b id="orderSL">--</b></span>
+                            <span>Relación: <b id="orderRR">--</b></span>
                         </div>
                     </div>
                 </div>
@@ -191,15 +191,15 @@
                     <!-- Quick Stats -->
                     <div class="quick-stats-mini">
                         <div class="stat-item">
-                            <span class="stat-label">Win Rate</span>
+                            <span class="stat-label">Aciertos</span>
                             <span class="stat-value" id="statWinRate">--%</span>
                         </div>
                         <div class="stat-item">
-                            <span class="stat-label">Trades</span>
+                            <span class="stat-label">Operaciones</span>
                             <span class="stat-value" id="statTrades">0</span>
                         </div>
                         <div class="stat-item">
-                            <span class="stat-label">P&L</span>
+                            <span class="stat-label">Resultado</span>
                             <span class="stat-value" id="statPnL">$0</span>
                         </div>
                     </div>
@@ -350,7 +350,7 @@
                 <!-- MasterBots -->
                 <div class="lab-section lab-masters">
                     <div class="lab-section-header">
-                        <span>🏆 MasterBots</span>
+                        <span>Bots maestros</span>
                         <span class="masters-count" id="mastersCount">0</span>
                     </div>
                     <div class="lab-section-content">
@@ -385,7 +385,7 @@
                 <div class="settings-section">
                     <div class="settings-section-title">Trading</div>
                     <div class="setting-group">
-                        <label class="setting-label">Wallet (USDT)</label>
+                        <label class="setting-label">Capital (USDT)</label>
                         <input type="number" id="settingWalletSize" class="setting-input" min="100" max="10000000" step="100" value="10000">
                     </div>
                     <div class="setting-group">
@@ -431,7 +431,7 @@
 
                 <div class="setting-actions">
                     <button class="btn btn-analyze" onclick="SettingsModal.apply()">Guardar</button>
-                    <button class="btn btn-secondary" onclick="SettingsModal.resetWallet()">Reset Wallet</button>
+                    <button class="btn btn-secondary" onclick="SettingsModal.resetWallet()">Reiniciar capital</button>
                 </div>
             </div>
         </div>

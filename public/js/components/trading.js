@@ -186,8 +186,9 @@ const Trading = {
             const mini = document.getElementById('analysisResult');
             if (mini) {
                 const conf = result.confidence != null ? `${Math.round(result.confidence)}%` : '';
-                const side = result.direction === 'SHORT' ? 'SHORT' : result.direction || '';
-                mini.textContent = `${result.decision || ''} ${side} ${conf}`.trim();
+                const side = result.direction === 'SHORT' ? 'corto' : result.direction === 'LONG' ? 'largo' : '';
+                const verb = result.decision === 'ENTER' ? 'Entrar' : result.decision === 'WAIT' ? 'Esperar' : result.decision === 'CANCEL' ? 'No operar' : (result.decision || '');
+                mini.textContent = `${verb}${side ? ' en ' + side : ''}${conf ? ', ' + conf : ''}`.trim();
             }
             this._renderSignalStamp(result);
 
@@ -207,7 +208,7 @@ const Trading = {
             if (result.decision === 'ENTER') {
                 this.enableButtons();
                 Utils.showNotification(
-                    `${result.direction === 'LONG' ? '▲' : '▼'} ${result.direction} - ${result.reason || 'Señal de entrada'}`,
+                    `${result.direction === 'LONG' ? 'Largo' : 'Corto'}. ${result.reason || 'Señal de entrada'}`,
                     'success'
                 );
             } else if (result.decision === 'WAIT') {
@@ -765,8 +766,8 @@ const Trading = {
 
         Utils.showNotification(
             `${direction === 'LONG' ? '▲' : '▼'} ${direction} ${State.symbol} | ` +
-            `Entry: $${Utils.formatPrice(price)} | TP: $${Utils.formatPrice(tp)} | ` +
-            `SL: $${Utils.formatPrice(sl)} | R:R ${rrRatio}` +
+            `Entrada $${Utils.formatPrice(price)}. Objetivo $${Utils.formatPrice(tp)}. ` +
+            `Tope $${Utils.formatPrice(sl)}. Relación ${rrRatio}.` +
             `${isWatcherEntry ? ' (Auto-Watcher)' : ''}` +
             `${this.tpSlMode === 'manual' ? ' (Manual TP/SL)' : ''}`,
             'success'

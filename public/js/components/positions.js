@@ -156,7 +156,7 @@ const Positions = {
                 <!-- Quick Stats Grid -->
                 <div class="pos-card-stats">
                     <div class="pos-card-stat">
-                        <span class="pos-card-stat-label">Entry</span>
+                        <span class="pos-card-stat-label">Entrada</span>
                         <span class="pos-card-stat-value">$${Utils.formatPrice(pos.entry)}</span>
                     </div>
                     <div class="pos-card-stat">
@@ -174,12 +174,12 @@ const Positions = {
                 </div>
 
                 <!-- Alerts -->
-                ${isNearTp ? '<div class="pos-card-alert success">Cerca del TP</div>' : ''}
-                ${isNearSl ? '<div class="pos-card-alert danger">Cerca del SL</div>' : ''}
+                ${isNearTp ? '<div class="pos-card-alert success">Cerca del objetivo</div>' : ''}
+                ${isNearSl ? '<div class="pos-card-alert danger">Cerca del tope</div>' : ''}
                 ${isNearLiq ? '<div class="pos-card-alert danger">Liquidación próxima</div>' : ''}
 
                 <!-- Expand hint -->
-                <div class="pos-card-expand-hint">Click para ver detalles completos</div>
+                <div class="pos-card-expand-hint">Clic para ver el detalle</div>
             </div>
         `;
     },
@@ -241,20 +241,20 @@ const Positions = {
                         <div class="pos-detail-progress-zone tp"></div>
                         <div class="pos-detail-progress-bar ${pnlClass}" id="bar-detail-${pos.id}" style="width: ${progress}%"></div>
                         <div class="pos-detail-progress-marker entry" style="left: ${this._calcEntryPos(pos)}%">
-                            <span class="marker-label">Entry</span>
+                            <span class="marker-label">Entrada</span>
                         </div>
                         <div class="pos-detail-progress-marker current" style="left: ${progress}%">
-                            <span class="marker-label">Now</span>
+                            <span class="marker-label">Ahora</span>
                         </div>
                     </div>
                     <div class="pos-detail-progress-endpoints">
                         <div class="endpoint sl">
-                            <span class="endpoint-label">Stop Loss</span>
+                            <span class="endpoint-label">Tope</span>
                             <span class="endpoint-value">$${Utils.formatPrice(pos.sl)}</span>
                             <span class="endpoint-dist">${data.distToSl}% away</span>
                         </div>
                         <div class="endpoint tp">
-                            <span class="endpoint-label">Take Profit</span>
+                            <span class="endpoint-label">Objetivo</span>
                             <span class="endpoint-value">$${Utils.formatPrice(pos.tp)}</span>
                             <span class="endpoint-dist">${data.distToTp}% away</span>
                         </div>
@@ -317,7 +317,7 @@ const Positions = {
         return `
             <div class="pos-grid-4">
                 <div class="pos-metric">
-                    <span class="pos-metric-label">Entry</span>
+                    <span class="pos-metric-label">Entrada</span>
                     <span class="pos-metric-value">$${Utils.formatPrice(pos.entry)}</span>
                 </div>
                 <div class="pos-metric">
@@ -328,12 +328,12 @@ const Positions = {
                     </span>
                 </div>
                 <div class="pos-metric success">
-                    <span class="pos-metric-label">Take Profit</span>
+                    <span class="pos-metric-label">Objetivo</span>
                     <span class="pos-metric-value">$${Utils.formatPrice(pos.tp)}</span>
                     <span class="pos-metric-sub">+${data.tpPct}% desde entry</span>
                 </div>
                 <div class="pos-metric danger">
-                    <span class="pos-metric-label">Stop Loss</span>
+                    <span class="pos-metric-label">Tope</span>
                     <span class="pos-metric-value">$${Utils.formatPrice(pos.sl)}</span>
                     <span class="pos-metric-sub">-${data.slPct}% desde entry</span>
                 </div>
@@ -364,7 +364,7 @@ const Positions = {
                     <span class="pos-metric-value">${Utils.formatCurrency(pos.size)}</span>
                 </div>
                 <div class="pos-metric">
-                    <span class="pos-metric-label">Leverage</span>
+                    <span class="pos-metric-label">Apalancamiento</span>
                     <span class="pos-metric-value ${pos.leverage > 50 ? 'danger' : pos.leverage > 20 ? 'warning' : ''}">${pos.leverage}x</span>
                 </div>
                 <div class="pos-metric">
@@ -374,7 +374,7 @@ const Positions = {
             </div>
             <div class="pos-grid-4 mt">
                 <div class="pos-metric">
-                    <span class="pos-metric-label">Fee Entry</span>
+                    <span class="pos-metric-label">Comisión de entrada</span>
                     <span class="pos-metric-value subtle">${Utils.formatCurrency(pos.fee)}</span>
                 </div>
                 <div class="pos-metric">
@@ -382,12 +382,12 @@ const Positions = {
                     <span class="pos-metric-value subtle">${Utils.formatCurrency(pos.fee)}</span>
                 </div>
                 <div class="pos-metric">
-                    <span class="pos-metric-label">Total Fees</span>
+                    <span class="pos-metric-label">Comisiones</span>
                     <span class="pos-metric-value danger">${Utils.formatCurrency(data.totalFees)}</span>
                     <span class="pos-metric-sub">${data.feeImpact}% del margen</span>
                 </div>
                 <div class="pos-metric">
-                    <span class="pos-metric-label">Breakeven</span>
+                    <span class="pos-metric-label">Equilibrio</span>
                     <span class="pos-metric-value">$${Utils.formatPrice(data.breakeven)}</span>
                 </div>
             </div>
@@ -410,7 +410,7 @@ const Positions = {
                 <div class="pos-scenario success">
                     <div class="pos-scenario-header">
                         <span class="pos-scenario-icon">✓</span>
-                        <span class="pos-scenario-title">Si toca Take Profit</span>
+                        <span class="pos-scenario-title">Si toca el objetivo</span>
                     </div>
                     <div class="pos-scenario-pnl">${Utils.formatPnL(data.pnlAtTp)}</div>
                     <div class="pos-scenario-roi">+${data.roiAtTp}% ROI</div>
@@ -421,7 +421,7 @@ const Positions = {
                 <div class="pos-scenario danger">
                     <div class="pos-scenario-header">
                         <span class="pos-scenario-icon">✗</span>
-                        <span class="pos-scenario-title">Si toca Stop Loss</span>
+                        <span class="pos-scenario-title">Si toca el tope</span>
                     </div>
                     <div class="pos-scenario-pnl">${Utils.formatPnL(data.pnlAtSl)}</div>
                     <div class="pos-scenario-roi">${data.roiAtSl}% ROI</div>
@@ -455,7 +455,7 @@ const Positions = {
                     <span class="pos-metric-sub">${data.estRemaining}</span>
                 </div>
                 <div class="pos-metric">
-                    <span class="pos-metric-label">Timeframe</span>
+                    <span class="pos-metric-label">Marco</span>
                     <span class="pos-metric-value">${pos.timeframe || State.timeframe}</span>
                 </div>
             </div>
@@ -483,7 +483,7 @@ const Positions = {
                 </div>
                 <div class="pos-metric">
                     <span class="pos-metric-label">Decisión</span>
-                    <span class="pos-metric-value success">ENTER</span>
+                    <span class="pos-metric-value success">Entrar</span>
                 </div>
                 <div class="pos-metric">
                     <span class="pos-metric-label">Origen</span>
@@ -543,7 +543,7 @@ const Positions = {
         return `
             <div class="pos-bots-consensus ${consensusClass}">
                 <span class="pos-bots-consensus-label">Consenso actual:</span>
-                <span class="pos-bots-consensus-value">${masterBotsStatus.consensusPercent}% ${consensus === 'bullish' ? 'LONG' : consensus === 'bearish' ? 'SHORT' : 'NEUTRAL'}</span>
+                <span class="pos-bots-consensus-value">${masterBotsStatus.consensusPercent}% ${consensus === 'bullish' ? 'Largo' : consensus === 'bearish' ? 'Corto' : 'Neutro'}</span>
             </div>
             <div class="pos-bots-grid">
                 ${botsHtml}
@@ -562,7 +562,7 @@ const Positions = {
                     <span class="pos-metric-value ${data.rsi > 70 ? 'danger' : data.rsi < 30 ? 'success' : ''}">${data.rsi?.toFixed(1) || '—'}</span>
                 </div>
                 <div class="pos-metric">
-                    <span class="pos-metric-label">EMA Trend</span>
+                    <span class="pos-metric-label">Tendencia</span>
                     <span class="pos-metric-value ${data.emaTrend === 'bullish' ? 'success' : data.emaTrend === 'bearish' ? 'danger' : ''}">${data.emaTrend || '—'}</span>
                 </div>
                 <div class="pos-metric">
@@ -597,11 +597,11 @@ const Positions = {
         return `
             <div class="pos-grid-4">
                 <div class="pos-metric">
-                    <span class="pos-metric-label">Trades</span>
+                    <span class="pos-metric-label">Operaciones</span>
                     <span class="pos-metric-value">${data.history.trades}</span>
                 </div>
                 <div class="pos-metric">
-                    <span class="pos-metric-label">Win Rate</span>
+                    <span class="pos-metric-label">Aciertos</span>
                     <span class="pos-metric-value ${data.history.winRate >= 50 ? 'success' : 'danger'}">${data.history.winRate}%</span>
                 </div>
                 <div class="pos-metric">
