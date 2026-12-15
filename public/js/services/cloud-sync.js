@@ -163,14 +163,14 @@ const CloudSync = {
         const el = document.getElementById('cloudSyncBadge');
         if (!el) return;
         if (!label) {
-            if (this.mode === 'cloud') label = 'CLOUD';
-            else if (this.reason === 'schema_missing') label = 'NO SCHEMA';
+            if (this.mode === 'cloud') label = 'SUPABASE';
+            else if (this.reason === 'schema_missing') label = 'SIN TABLAS';
             else label = 'LOCAL';
         }
         el.textContent = label;
         const hint = this.mode === 'cloud'
-            ? 'Aprendizaje guardado en Supabase (paper)'
-            : `Aprendizaje solo en este navegador (${this.reason || 'sin base'})`;
+            ? 'El aprendizaje de paper está en Supabase'
+            : `El aprendizaje vive solo en este navegador (${this.reason || 'sin base'})`;
         el.title = hint;
     },
 

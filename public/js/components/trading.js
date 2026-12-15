@@ -5,6 +5,7 @@
 
 const Trading = {
 
+    side: 'SHORT',
     tpSlMode: 'auto',
     manualTp: null,
     manualSl: null,
@@ -133,20 +134,14 @@ const Trading = {
                 return;
             }
 
-            // Get direction from indicators
-            const signal = Indicators.generateSignal(State.candles);
-            let direction = signal.direction;
-
-            if (direction === 'NEUTRAL') {
-                const closes = State.candles.map(c => c.c);
-                const ema9 = Indicators.ema(closes, 9);
-                const ema21 = Indicators.ema(closes, 21);
-                const rsiVal = Indicators.rsi(closes);
-
-                if (ema9 > ema21 && rsiVal < 65) direction = 'LONG';
-                else if (ema9 < ema21 && rsiVal > 35) direction = 'SHORT';
-                else direction = 'LONG'; // Default
-            }
+            // The side is chosen by the user. Default is SHORT.
+            // Repeating Analizar on the same closed candle must not flip it.
+            const signal = Indicators.generateSignal(
+                (typeof ClientAnalyzer !== 'undefined' && ClientAnalyzer._closedOnly)
+                    ? ClientAnalyzer._closedOnly(State.candles, State.timeframe)
+                    : State.candles
+            );
+            const direction = this.side === 'LONG' ? 'LONG' : 'SHORT';
 
             const modeConfig = State.getModeConfig();
             let result;
@@ -191,8 +186,10 @@ const Trading = {
             const mini = document.getElementById('analysisResult');
             if (mini) {
                 const conf = result.confidence != null ? `${Math.round(result.confidence)}%` : '';
-                mini.textContent = `${result.decision || ''} ${result.direction || ''} ${conf}`.trim();
+                const side = result.direction === 'SHORT' ? 'SHORT' : result.direction || '';
+                mini.textContent = `${result.decision || ''} ${side} ${conf}`.trim();
             }
+            this._renderSignalStamp(result);
 
             // Render analysis panel
             if (typeof Analysis !== 'undefined' && Analysis.render) {
@@ -834,6 +831,35 @@ const Trading = {
             `${reason} | ${duration}`,
             type
         );
+    },
+
+    setSide(side) {
+        this.side = side === 'LONG' ? 'LONG' : 'SHORT';
+        document.querySelectorAll('.side-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.side === this.side);
+        });
+        State.set('analysis', null);
+        const mini = document.getElementById('analysisResult');
+        if (mini) mini.textContent = '';
+        const stamp = document.getElementById('signalStamp');
+        if (stamp) stamp.textContent = 'Lado cambiado. Volvé a analizar la vela cerrada.';
+        this.disableButtons();
+    },
+
+    _renderSignalStamp(result) {
+        const el = document.getElementById('signalStamp');
+        if (!el) return;
+        if (!result || !result.signal_candle_close) {
+            el.textContent = 'Señal sin vela de referencia.';
+            return;
+        }
+        const fmt = (ms) => new Date(ms).toLocaleString('es-AR', {
+            day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+            hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires',
+        });
+        const notes = (result.short_notes || []).slice(0, 1).join('');
+        el.textContent = `Vela ${result.interval || ''} cerrada ${fmt(result.signal_candle_close)} (Buenos Aires). Se actualiza ${fmt(result.next_update_at)}.`
+            + (notes ? ` ${notes}` : '');
     },
 
     enableButtons() {

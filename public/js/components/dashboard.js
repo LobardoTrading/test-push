@@ -47,21 +47,11 @@ const Dashboard = {
         const stats = this._calcStats(bots);
 
         // Show helpful state when no data
-        if (bots.length === 0 || stats.totalTrades === 0) {
+        if (bots.length === 0) {
             container.innerHTML = `
                 <div class="cockpit-empty">
-                    <div class="cockpit-empty-icon">📊</div>
-                    <div class="cockpit-empty-title">Performance Analytics</div>
-                    <div class="cockpit-empty-desc">
-                        ${bots.length === 0
-                            ? 'Creá bots en el LAB para ver estadísticas de performance aquí.'
-                            : 'Tus bots aún no tienen trades completados. Las estadísticas aparecerán cuando haya datos.'}
-                    </div>
-                    <div class="cockpit-empty-tips">
-                        <div class="cockpit-tip">💡 Usá <strong>Analizar</strong> para evaluar oportunidades de trading</div>
-                        <div class="cockpit-tip">🤖 Creá bots en el <strong>LAB</strong> para trading autónomo</div>
-                        <div class="cockpit-tip">📈 Este dashboard mostrará métricas como Sharpe Ratio, Sortino, Win Rate, etc.</div>
-                    </div>
+                    <div class="cockpit-empty-title">Todavía no hay bots</div>
+                    <div class="cockpit-empty-desc">Creá uno en Lab. Acá vas a ver win rate, PnL, la curva y qué aprendió cada uno.</div>
                 </div>
             `;
             return;
@@ -74,15 +64,15 @@ const Dashboard = {
                     <div class="cockpit-metric-value ${stats.totalPnl >= 0 ? 'positive' : 'negative'}">
                         ${stats.totalPnl >= 0 ? '+' : ''}$${stats.totalPnl.toFixed(2)}
                     </div>
-                    <div class="cockpit-metric-label">Total P&L</div>
+                    <div class="cockpit-metric-label">PnL total</div>
                 </div>
                 <div class="cockpit-metric">
                     <div class="cockpit-metric-value">${stats.winRate}%</div>
-                    <div class="cockpit-metric-label">Win Rate</div>
+                    <div class="cockpit-metric-label">Win rate</div>
                 </div>
                 <div class="cockpit-metric">
                     <div class="cockpit-metric-value">${stats.totalTrades}</div>
-                    <div class="cockpit-metric-label">Trades</div>
+                    <div class="cockpit-metric-label">Trades cerrados</div>
                 </div>
                 <div class="cockpit-metric">
                     <div class="cockpit-metric-value">${stats.sharpe}</div>
@@ -201,44 +191,58 @@ const Dashboard = {
         const activeBots = bots.filter(b => b.status !== 'archived').slice(0, 8);
         if (activeBots.length === 0) return '';
 
-        const rows = activeBots.map(bot => {
-            const pnl = bot.stats?.totalPnl || 0;
-            const trades = bot.stats?.trades || 0;
-            const wr = trades > 0 ? ((bot.stats.wins / trades) * 100).toFixed(0) : '--';
-            const isRunning = bot.status === 'running';
+        const cards = activeBots.map(bot => this._botCard(bot)).join('');
+        return `<div class="bot-card-grid">${cards}</div>`;
+    },
 
-            return `
-                <tr class="${isRunning ? '' : 'inactive'}">
-                    <td>
-                        <span class="bot-status-dot ${isRunning ? 'active' : ''}"></span>
-                        ${bot.name}
-                    </td>
-                    <td>${bot.symbol}</td>
-                    <td>${trades}</td>
-                    <td class="${parseInt(wr) >= 50 ? 'positive' : 'negative'}">${wr}%</td>
-                    <td class="${pnl >= 0 ? 'positive' : 'negative'}">
-                        ${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)}
-                    </td>
-                </tr>
-            `;
-        }).join('');
+    _spark(trades) {
+        const pts = [];
+        let eq = 0;
+        (trades || []).forEach(t => {
+            if (typeof t.pnl === 'number') {
+                eq += t.pnl;
+                pts.push(eq);
+            }
+        });
+        if (pts.length < 2) return '<span class="spark-empty">Sin curva todavía</span>';
+        const min = Math.min(...pts, 0);
+        const max = Math.max(...pts, 0);
+        const span = max - min || 1;
+        const d = pts.map((v, i) => {
+            const x = (i / (pts.length - 1)) * 120;
+            const y = 28 - ((v - min) / span) * 26;
+            return `${x.toFixed(1)},${y.toFixed(1)}`;
+        }).join(' ');
+        const up = pts[pts.length - 1] >= 0;
+        return `<svg class="spark ${up ? 'up' : 'down'}" viewBox="0 0 120 32" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="1.6" points="${d}"/></svg>`;
+    },
 
+    _botCard(bot) {
+        const pnl = bot.stats?.totalPnl || 0;
+        const trades = bot.stats?.trades || 0;
+        const wr = trades > 0 ? Math.round((bot.stats.wins / trades) * 100) : null;
+        const learned = bot.learned || {};
+        const conf = learned.optimalConfidence != null ? `≥${learned.optimalConfidence}%` : 'todavía no';
+        const tpsl = learned.optimalTPSL
+            ? `SL ${learned.optimalTPSL.slMult}x · TP ${learned.optimalTPSL.tpMult}x`
+            : 'TP/SL del análisis';
+        const note = bot.lastNote || (trades ? 'Operó, pero no dejó una nota reciente' : 'Todavía no operó');
         return `
-            <div class="cockpit-card cockpit-card-full">
-                <div class="cockpit-card-header">Bot Performance</div>
-                <table class="cockpit-table">
-                    <thead>
-                        <tr>
-                            <th>Bot</th>
-                            <th>Symbol</th>
-                            <th>Trades</th>
-                            <th>Win Rate</th>
-                            <th>P&L</th>
-                        </tr>
-                    </thead>
-                    <tbody>${rows}</tbody>
-                </table>
-            </div>
+            <article class="bot-learn-card">
+                <header>
+                    <strong>${bot.name}</strong>
+                    <span>${bot.symbol} · ${bot.status === 'running' ? 'andando' : 'quieto'}</span>
+                </header>
+                ${this._spark(bot.trades)}
+                <dl>
+                    <div><dt>Win rate</dt><dd>${wr == null ? '—' : wr + '%'}</dd></div>
+                    <div><dt>PnL</dt><dd class="${pnl >= 0 ? 'positive' : 'negative'}">${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)}</dd></div>
+                    <div><dt>Trades</dt><dd>${trades}</dd></div>
+                    <div><dt>Confianza aprendida</dt><dd>${conf}</dd></div>
+                    <div><dt>TP / SL</dt><dd>${tpsl}</dd></div>
+                </dl>
+                <p>${note}</p>
+            </article>
         `;
     },
 

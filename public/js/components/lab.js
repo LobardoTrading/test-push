@@ -903,6 +903,7 @@ const Lab = {
 
             if (!result) return;
 
+            this._skipNote = result.reason || 'Sin entrada';
             if (this._evaluateBotEntry(bot, result)) {
                 // Risk Manager gate — última barrera antes de abrir
                 if (typeof RiskManager !== 'undefined') {
@@ -913,9 +914,21 @@ const Lab = {
                     }
                 }
                 console.log(`🧪 ${bot.name}: ENTERING ${result.direction}`);
+                this._updateBot(id, {
+                    lastNote: `Entró ${result.direction}. ${result.reason || ''}`.trim(),
+                    lastDecision: result.decision,
+                    lastConfidence: result.confidence,
+                    lastDirection: result.direction,
+                });
                 this._botOpenPosition(id, result);
             } else {
-                // Log skip reason al EventFeed
+                const notes = (result.short_notes || []).join(' · ');
+                this._updateBot(id, {
+                    lastNote: [this._skipNote, notes].filter(Boolean).join(' · '),
+                    lastDecision: result.decision,
+                    lastConfidence: result.confidence,
+                    lastDirection: result.direction,
+                });
                 EventFeed.botCheck(bot.name, result);
             }
         } catch (e) {

@@ -1,0 +1,241 @@
+/* Desktop terminal. Loaded last so it wins the old theme pile on wide screens. */
+
+:root {
+    --bg: #0b0e14;
+    --card: #121722;
+    --card-2: #181e2c;
+    --line: #2a3348;
+    --text: #e8edf7;
+    --muted: #8b95a8;
+    --long: #3dd68c;
+    --short: #ff5d73;
+    --accent: #8eb4ff;
+    --warn: #e6c36a;
+}
+
+@media (min-width: 1100px) {
+    body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: "DM Sans", sans-serif;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    .header {
+        height: 56px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 0 16px;
+        background: #0e1320;
+        border-bottom: 1px solid var(--line);
+    }
+
+    .logo {
+        font-weight: 700;
+        letter-spacing: -0.03em;
+        font-size: 16px;
+    }
+
+    .logo-version,
+    .account-type {
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+        font-size: 10px;
+        letter-spacing: 0.08em;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 3px 8px;
+        color: var(--muted);
+    }
+
+    .account-type.paper { color: var(--warn); border-color: rgba(230, 195, 106, 0.45); }
+    .cloud-badge { color: var(--accent); border-color: rgba(142, 180, 255, 0.45); }
+
+    .header-right, .modes { display: flex; align-items: center; gap: 8px; }
+    .header-right { margin-left: auto; }
+
+    .mode-btn, .header-lab-btn, .header-settings-btn {
+        background: transparent;
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 12px;
+    }
+
+    .mode-btn.active, .side-btn.active { background: #1c2740; color: white; }
+
+    .balance-box { min-width: 108px; }
+    .balance-label { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; }
+    .balance-value, .symbol-price, .stat-value, .indicator-value {
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+    }
+
+    main.main.trading-layout {
+        grid-template-columns: 280px minmax(0, 1fr) 360px !important;
+        height: auto !important;
+        flex: 1;
+        min-height: 0;
+        background: var(--bg);
+    }
+
+    .sidebar { background: var(--card); }
+    .sidebar-tab {
+        flex: 1;
+        background: transparent;
+        color: var(--muted);
+        border: 0;
+        border-bottom: 2px solid transparent;
+        padding: 10px 8px;
+        font-size: 12px;
+    }
+    .sidebar-tab.active { color: var(--text); border-bottom-color: var(--accent); }
+
+    .search-input, .tf-select, #orderMargin, #orderLeverage, .setting-input {
+        background: var(--card-2);
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px 10px;
+    }
+
+    .chart-area { min-height: 0; flex: 1; }
+    .trading-header, .indicators-bar, .trading-panel {
+        background: var(--card);
+        border-color: var(--line);
+    }
+
+    .chart-area { display: flex; min-width: 0; }
+    .chart-main { flex: 1; min-width: 0; }
+    .liquidity-sidebar {
+        flex: 0 0 108px;
+        width: 108px;
+        overflow: auto;
+        font-size: 10px;
+        line-height: 1.3;
+    }
+
+    .trading-panel {
+        display: flex !important;
+        flex-direction: column;
+        gap: 8px;
+        align-items: stretch;
+        padding: 8px 12px 10px;
+    }
+    .trading-panel-left,
+    .trading-panel-center,
+    .trading-panel-right { width: auto !important; min-width: 0; }
+    .analysis-mini, .order-entry, .order-inputs, .order-buttons, .order-info, .quick-stats-mini {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+    }
+    #btnAnalyze, .btn-analyze {
+        min-width: 118px;
+        white-space: nowrap;
+        background: #d7e4ff !important;
+        color: #10182c !important;
+        opacity: 1 !important;
+    }
+    .analysis-result { white-space: nowrap; font-weight: 700; min-width: 140px; }
+    .signal-stamp { flex: 1 1 100%; margin: 0; }
+
+    .side-toggle { display: flex; gap: 6px; margin-top: 8px; }
+    .side-btn {
+        border: 1px solid var(--line);
+        background: transparent;
+        color: var(--text);
+        border-radius: 8px;
+        padding: 6px 12px;
+        font-weight: 650;
+    }
+    .side-btn[data-side="SHORT"].active { background: rgba(255, 93, 115, 0.16); color: var(--short); border-color: var(--short); }
+    .side-btn[data-side="LONG"].active { background: rgba(61, 214, 140, 0.14); color: var(--long); border-color: var(--long); }
+
+    .signal-stamp, .bt-note, .bt-empty {
+        color: var(--muted);
+        font-size: 11px;
+        line-height: 1.4;
+        margin: 8px 0 0;
+    }
+
+    .btn-long { background: var(--long); color: #062216; }
+    .btn-short { background: var(--short); color: #2a0610; }
+    .btn-analyze, #btnBacktest {
+        background: var(--accent);
+        color: #0b1224;
+        border: 0;
+        border-radius: 8px;
+        font-weight: 700;
+    }
+
+    .positive, .up { color: var(--long); }
+    .negative, .down { color: var(--short); }
+
+    .backtest-card, .bot-learn-card, .cockpit-card {
+        background: var(--card-2);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px;
+        margin: 8px;
+    }
+    .backtest-head, .bot-learn-card header {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        align-items: center;
+    }
+    .backtest-head h3, .bot-learn-card strong { font-size: 13px; margin: 0; }
+    .bt-verdict { font-size: 13px; line-height: 1.45; margin: 8px 0; }
+    .bt-none { color: var(--short); }
+    .bt-weak { color: var(--warn); }
+    .bt-present { color: var(--long); }
+    .bt-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font-size: 12px; }
+    .bot-card-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .bot-learn-card dl { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin: 8px 0; }
+    .bot-learn-card dt { color: var(--muted); font-size: 10px; }
+    .bot-learn-card dd { margin: 0; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; }
+    .spark { width: 120px; height: 32px; }
+    .spark.up { color: var(--long); }
+    .spark.down { color: var(--short); }
+
+    .onboarding {
+        display: flex;
+        gap: 16px;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px 16px;
+        background: #172033;
+        border-bottom: 1px solid var(--line);
+        font-size: 13px;
+    }
+    .onboarding[hidden] { display: none; }
+    .onboarding button {
+        background: transparent;
+        color: var(--accent);
+        border: 1px solid var(--accent);
+        border-radius: 8px;
+        padding: 6px 10px;
+        white-space: nowrap;
+    }
+
+    .dashboard-overlay.active, .lab-overlay.active, .modal-overlay.active {
+        background: rgba(6, 8, 14, 0.72);
+    }
+    .dash-container, .lab-container, .modal {
+        background: var(--card);
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+    }
+}
+
+@media (max-width: 1099px) {
+    .onboarding { display: none; }
+    .side-toggle { display: flex; gap: 6px; }
+    .backtest-card { margin: 8px; }
+}

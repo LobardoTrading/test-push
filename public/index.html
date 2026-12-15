@@ -25,11 +25,16 @@
     <link rel="stylesheet" href="css/fixes-v43.css">
     <link rel="stylesheet" href="css/platform-v6.css">
     <link rel="stylesheet" href="css/layout-v7.css">
+    <link rel="stylesheet" href="css/terminal.css">
 </head>
 <body>
 
     <div class="ambient-bg"></div>
     <div class="noise-overlay"></div>
+    <div class="onboarding" id="onboarding">
+        <p>Es paper: no manda órdenes. El foco es el short. Analizar lee la última vela cerrada y no debería cambiar hasta que cierre la siguiente. El backtest te dice si ese short viene ganando de verdad.</p>
+        <button type="button" id="onboardingDismiss">Entendido</button>
+    </div>
 
     <!-- ═══════════════════════════════════════════════════════════
          HEADER — Navigation & Account
@@ -44,14 +49,14 @@
         <!-- LEFT SIDEBAR: Markets & Scanner -->
         <aside class="sidebar sidebar-left">
             <div class="sidebar-tabs">
-                <button class="sidebar-tab active" data-tab="markets">Markets</button>
+                <button class="sidebar-tab active" data-tab="markets">Mercados</button>
                 <button class="sidebar-tab" data-tab="scanner">Scanner</button>
             </div>
 
             <!-- Markets Tab -->
             <div class="sidebar-content active" id="sidebar-markets">
                 <div class="market-search">
-                    <input type="text" id="marketSearch" placeholder="Buscar par..." class="search-input">
+                    <input type="text" id="marketSearch" placeholder="Buscar par, ej. ETH" class="search-input">
                 </div>
                 <div class="watchlist" id="watchlist"></div>
             </div>
@@ -133,7 +138,12 @@
                         <button class="btn btn-analyze" id="btnAnalyze">
                             <span>⚡</span> Analizar
                         </button>
-                        <div class="analysis-result" id="analysisResult"></div>
+                        <div class="analysis-result" id="analysisResult">Sin señal todavía</div>
+                        <div class="side-toggle" id="sideToggle">
+                            <button type="button" class="side-btn active" data-side="SHORT" onclick="Trading.setSide('SHORT')">Short</button>
+                            <button type="button" class="side-btn" data-side="LONG" onclick="Trading.setSide('LONG')">Long</button>
+                        </div>
+                        <p class="signal-stamp" id="signalStamp">La señal sale de la última vela cerrada.</p>
                     </div>
                 </div>
                 <div class="trading-panel-center">
@@ -198,11 +208,18 @@
             <div class="sidebar-tabs">
                 <button class="sidebar-tab active" data-tab="analysis">Análisis</button>
                 <button class="sidebar-tab" data-tab="positions">Posiciones</button>
-                <button class="sidebar-tab" data-tab="activity">Activity</button>
+                <button class="sidebar-tab" data-tab="activity">Actividad</button>
             </div>
 
             <!-- Analysis Tab -->
             <div class="sidebar-content active" id="sidebar-analysis">
+                <section class="backtest-card" id="backtestMount">
+                    <div class="backtest-head">
+                        <h3>¿El short tiene edge?</h3>
+                        <button type="button" class="btn btn-sm" id="btnBacktest">Correr backtest</button>
+                    </div>
+                    <div id="backtestResult"></div>
+                </section>
                 <div id="masterbotsLivePanel" class="masterbots-panel"></div>
                 <div class="analysis-container" id="analysisPanel"></div>
             </div>
@@ -218,11 +235,11 @@
             <!-- Activity Tab -->
             <div class="sidebar-content" id="sidebar-activity">
                 <div class="activity-section">
-                    <div class="activity-header">Trade Log</div>
+                    <div class="activity-header">Operaciones</div>
                     <div class="tradelog-container" id="tradeLog"></div>
                 </div>
                 <div class="activity-section">
-                    <div class="activity-header">Events</div>
+                    <div class="activity-header">Qué pasó</div>
                     <div class="ef-container-inline" id="eventFeedInline"></div>
                 </div>
             </div>
@@ -261,7 +278,7 @@
     <div class="dashboard-overlay" id="dashboardOverlay">
         <div class="dash-container">
             <div class="dash-header">
-                <div class="dash-title">Performance Cockpit</div>
+                <div class="dash-title">Cómo vienen los bots</div>
                 <button class="dash-close" onclick="Dashboard.close()">✕</button>
             </div>
             <div class="dash-body" id="dashboardContent"></div>
@@ -274,7 +291,7 @@
     <div class="lab-overlay" id="labOverlay">
         <div class="lab-container">
             <div class="lab-header">
-                <div class="lab-title">🧪 LAB — Trading Laboratory</div>
+                <div class="lab-title">Bots de paper</div>
                 <button class="lab-close" onclick="Lab.close()">✕</button>
             </div>
 
@@ -317,7 +334,7 @@
                 <!-- Active Bots -->
                 <div class="lab-section lab-bots">
                     <div class="lab-section-header">
-                        <span>🤖 Bots Activos</span>
+                        <span>Bots</span>
                         <button class="btn btn-sm" onclick="Lab.showCreateModal()">+ Nuevo</button>
                     </div>
                     <div class="lab-section-content">
@@ -340,7 +357,7 @@
                 <!-- Learning & Data -->
                 <div class="lab-section lab-learning">
                     <div class="lab-section-header">
-                        <span>📊 Learning & Data</span>
+                        <span>Qué aprendieron</span>
                     </div>
                     <div class="lab-section-content">
                         <div class="learning-stats-full" id="labLearningStats"></div>
@@ -356,7 +373,7 @@
     <div class="modal-overlay" id="settingsModal">
         <div class="modal">
             <div class="modal-header">
-                <h3>⚙ Configuración</h3>
+                <h3>Ajustes</h3>
                 <button class="modal-close" onclick="SettingsModal.close()">✕</button>
             </div>
             <div class="modal-body">
@@ -456,6 +473,7 @@
     <script src="js/components/quick-performance.js"></script>
     <script src="js/components/scanner.js"></script>
     <script src="js/components/dashboard.js"></script>
+    <script src="js/components/backtest-panel.js"></script>
     <script src="js/components/mobile-nav.js"></script>
     <script src="js/app.js"></script>
 </body>

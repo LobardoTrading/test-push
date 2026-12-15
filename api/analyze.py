@@ -573,6 +573,104 @@ def calculate_tp_sl(price, direction, atr_val, interval):
     return tp, sl, rr
 
 
+INTERVAL_MS = {
+    '1m': 60_000, '3m': 180_000, '5m': 300_000, '15m': 900_000, '30m': 1_800_000,
+    '1h': 3_600_000, '2h': 7_200_000, '4h': 14_400_000, '1d': 86_400_000, '1w': 604_800_000,
+}
+
+# Full signal, frozen until the next candle closes. Keyed by the closed candle, not by a 5s TTL.
+_signal_cache = {}
+
+
+def closed_klines(raw, interval, now_ms=None):
+    """Drop the candle that is still forming. Signals use only closed bars."""
+    if not raw:
+        return [], None
+    dur = INTERVAL_MS.get(interval)
+    if not dur:
+        return raw, None
+    now_ms = int(time.time() * 1000) if now_ms is None else int(now_ms)
+    rows = list(raw)
+    last_open = int(rows[-1][0])
+    if now_ms < last_open + dur - 1000 and len(rows) > 1:
+        rows = rows[:-1]
+        last_open = int(rows[-1][0])
+    last_close = last_open + dur
+    return rows, {'open': last_open, 'close': last_close, 'next': last_close + dur}
+
+
+def apply_short_context(result, candles, price, interval, funding_rate):
+    """Short-only gates. Fixed rules, not fitted to a backtest."""
+    if result.get('direction') != 'SHORT' or len(candles) < 21 or price <= 0:
+        result['short_notes'] = []
+        result['funding_rate'] = funding_rate
+        return result
+    closes = [c['c'] for c in candles]
+    period = RSI_PERIODS.get(interval, 14)
+    rsi_val = rsi(closes, period)
+    ema9 = ema(closes, 9)
+    ema21 = ema(closes, 21)
+    uptrend = ema9 > ema21 and price > ema21
+    downtrend = ema9 < ema21 and price < ema21
+    extended = rsi_val >= 68
+    notes = []
+    if downtrend:
+        notes.append('Tendencia bajista: el short va a favor')
+    elif extended:
+        notes.append(f'Precio extendido (RSI {rsi_val:.0f}): short de reversión')
+    elif uptrend:
+        notes.append('Tendencia alcista sin extensión: no shortear')
+        if result.get('decision') == 'ENTER':
+            result['decision'] = 'WAIT'
+            result['short_filter'] = 'tendencia_alcista'
+            result['reason'] = 'Esperar — short contra tendencia alcista'
+    if funding_rate is not None:
+        if funding_rate <= -0.0003:
+            notes.append('Funding muy negativo: el short está caro')
+            if result.get('decision') == 'ENTER' and not extended:
+                result['decision'] = 'WAIT'
+                result['short_filter'] = 'funding_caro'
+                result['reason'] = 'Esperar — funding en contra del short'
+        elif funding_rate >= 0.0001:
+            notes.append('Funding positivo: los longs están pagando')
+    result['short_notes'] = notes
+    result['rsi'] = round(rsi_val, 2)
+    result['ema_down'] = bool(downtrend)
+    result['funding_rate'] = funding_rate
+    return result
+
+
+def build_signal(symbol, direction, raw_klines, interval, btc_change, eth_change, base_lev, funding_rate=None, now_ms=None, source='spot'):
+    closed, meta = closed_klines(raw_klines, interval, now_ms)
+    if not closed or not meta:
+        return {'error': f'Sin velas cerradas para {symbol}'}
+    try:
+        candles = [{'o': float(k[1]), 'h': float(k[2]), 'l': float(k[3]),
+                    'c': float(k[4]), 'v': float(k[5])} for k in closed]
+    except (IndexError, ValueError, TypeError) as exc:
+        return {'error': f'Datos de klines malformados: {exc}'}
+    price = candles[-1]['c']
+    result = analyze(symbol, direction, candles, price, btc_change, eth_change, base_lev, interval)
+    atr_val = atr(candles)
+    tp, sl, rr = calculate_tp_sl(price, direction, atr_val, interval)
+    result['tp'] = tp
+    result['sl'] = sl
+    result['rr_ratio'] = rr
+    result['price'] = round_price(price, price)
+    result['direction'] = direction
+    result['symbol'] = symbol
+    result['atr'] = round_price(atr_val, price)
+    result['atr_pct'] = round(atr_val / price * 100, 4) if price > 0 else 0
+    result['interval'] = interval
+    result['source'] = source
+    result['price_basis'] = 'closed_candle'
+    result['signal_candle_open'] = meta['open']
+    result['signal_candle_close'] = meta['close']
+    result['next_update_at'] = meta['next']
+    result['stable'] = True
+    return apply_short_context(result, candles, price, interval, funding_rate)
+
+
 # === HANDLER HTTP ===
 # CAMBIADO: Futures API (fapi/v1) con fallback a Spot (api/v3)
 
@@ -637,7 +735,7 @@ class handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(content_length).decode()) if content_length else {}
 
             symbol = (body.get('symbol') or 'BTC').upper().replace('USDT', '')
-            direction = (body.get('direction') or 'LONG').upper()
+            direction = (body.get('direction') or 'SHORT').upper()
             base_lev = body.get('leverage') or 50
             interval = body.get('interval') or '15m'
 
@@ -666,23 +764,23 @@ class handler(BaseHTTPRequestHandler):
                     data_source = 'spot'
                 _set_cached(cache_key, (klines, data_source))
 
-            # NUEVO: Validar que klines sea un array válido
             if not isinstance(klines, list) or len(klines) == 0:
                 self._send_json(400, {'error': f'Símbolo inválido o sin datos: {symbol}USDT'})
                 return
 
-            # NUEVO: Validar estructura de cada kline antes de procesar
-            try:
-                candles = [{'o': float(k[1]), 'h': float(k[2]), 'l': float(k[3]),
-                            'c': float(k[4]), 'v': float(k[5])} for k in klines]
-            except (IndexError, ValueError, TypeError) as e:
-                self._send_json(400, {'error': f'Datos de klines malformados: {str(e)}'})
+            closed, meta = closed_klines(klines, interval)
+            if not closed or not meta:
+                self._send_json(400, {'error': 'Sin velas cerradas'})
                 return
 
-            # --- TICKERS: Con caché + usar MISMA fuente que klines para consistencia ---
+            signal_key = f"{symbol}:{interval}:{direction}:{meta['open']}:{int(base_lev)}"
+            cached_signal = _signal_cache.get(signal_key)
+            if cached_signal:
+                self._send_json(200, cached_signal)
+                return
+
             ticker_cache_key = f"tickers:{data_source}"
             tickers = _get_cached(ticker_cache_key)
-
             if not tickers:
                 try:
                     if data_source == 'futures':
@@ -690,48 +788,39 @@ class handler(BaseHTTPRequestHandler):
                     else:
                         tickers = _fetch_json(SPOT_HOSTS, "/api/v3/ticker/24hr", ctx)
                 except Exception:
-                    # Si falla, intentar la otra fuente como fallback
                     try:
-                        if data_source == 'futures':
-                            tickers = _fetch_json(SPOT_HOSTS, "/api/v3/ticker/24hr", ctx)
-                        else:
-                            tickers = _fetch_json(FUTURES_HOSTS, "/fapi/v1/ticker/24hr", ctx)
-                    except Exception as e:
-                        self._send_json(502, {'error': f'No se pudo obtener tickers: {str(e)}'})
-                        return
-                _set_cached(ticker_cache_key, tickers)
+                        tickers = _fetch_json(SPOT_HOSTS, "/api/v3/ticker/24hr", ctx)
+                    except Exception:
+                        tickers = []
+                if tickers:
+                    _set_cached(ticker_cache_key, tickers)
 
-            # Validar que tickers sea un array
-            if not isinstance(tickers, list):
-                self._send_json(502, {'error': 'Respuesta de tickers inválida'})
+            btc_change, eth_change = 0.0, 0.0
+            if isinstance(tickers, list):
+                for t in tickers:
+                    if t.get('symbol') == 'BTCUSDT':
+                        btc_change = float(t['priceChangePercent'])
+                    elif t.get('symbol') == 'ETHUSDT':
+                        eth_change = float(t['priceChangePercent'])
+
+            funding = None
+            try:
+                premium = _fetch_json(FUTURES_HOSTS, f"/fapi/v1/premiumIndex?symbol={symbol}USDT", ctx)
+                if isinstance(premium, dict) and premium.get('lastFundingRate') is not None:
+                    funding = float(premium['lastFundingRate'])
+            except Exception:
+                funding = None
+
+            result = build_signal(
+                symbol, direction, klines, interval,
+                btc_change, eth_change, base_lev, funding, None, data_source,
+            )
+            if result.get('error'):
+                self._send_json(400, result)
                 return
-
-            btc_change, eth_change, price = 0.0, 0.0, candles[-1]['c'] if candles else 0.0
-            for t in tickers:
-                if t['symbol'] == 'BTCUSDT':
-                    btc_change = float(t['priceChangePercent'])
-                elif t['symbol'] == 'ETHUSDT':
-                    eth_change = float(t['priceChangePercent'])
-                elif t['symbol'] == f'{symbol}USDT':
-                    price = float(t['lastPrice'])
-
-            result = analyze(symbol, direction, candles, price, btc_change, eth_change, base_lev, interval)
-
-            # Calculate TP/SL with proper precision
-            atr_val = atr(candles)
-            tp, sl, rr = calculate_tp_sl(price, direction, atr_val, interval)
-
-            result['tp'] = tp
-            result['sl'] = sl
-            result['rr_ratio'] = rr
-            result['price'] = round_price(price, price)
-            result['direction'] = direction
-            result['symbol'] = symbol
-            result['atr'] = round_price(atr_val, price)
-            result['atr_pct'] = round(atr_val / price * 100, 4) if price > 0 else 0
-            result['interval'] = interval
-            result['source'] = data_source
-
+            _signal_cache[signal_key] = result
+            if len(_signal_cache) > 80:
+                _signal_cache.pop(next(iter(_signal_cache)))
             self._send_json(200, result)
 
         except urllib.error.URLError as e:

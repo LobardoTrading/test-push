@@ -20,8 +20,8 @@ const Header = {
 
         header.innerHTML = `
             <div class="logo">
-                ⚡ TheRealShortShady
-                <span class="logo-version">v${CONFIG.VERSION}</span>
+                ShortShady
+                <span class="logo-version">paper</span>
             </div>
 
             <div class="modes" id="modeButtons">
@@ -36,14 +36,14 @@ const Header = {
 
             <div class="header-right">
                 <span class="account-type paper">PAPER</span>
-                <span class="account-type cloud-badge" id="cloudSyncBadge" title="Persistencia del aprendizaje">LOCAL</span>
+                <span class="account-type cloud-badge" id="cloudSyncBadge" title="Dónde está guardado el aprendizaje">LOCAL</span>
 
-          <button class="header-lab-btn" onclick="Dashboard.toggle()" title="Cockpit (D)">
-                    📊
+                <button class="header-lab-btn" onclick="Dashboard.toggle()" title="Cómo vienen los bots">
+                    Bots
                 </button>
 
-                <button class="header-lab-btn" onclick="Lab.open()" title="LAB — Bots Autónomos">
-                    🧪 <span class="lab-btn-count" id="labBtnCount"></span>
+                <button class="header-lab-btn" onclick="Lab.open()" title="Crear y prender bots">
+                    Lab <span class="lab-btn-count" id="labBtnCount"></span>
                 </button>
 
                 <div class="balance-box">
@@ -57,7 +57,7 @@ const Header = {
                 </div>
 
                 <div class="balance-box" id="pnlBox" style="display:${State.positions.length > 0 ? 'block' : 'none'};">
-                    <div class="balance-label">PnL Abierto</div>
+                    <div class="balance-label">PnL abierto</div>
                     <div class="balance-value" id="openPnlDisplay" style="font-size:14px;">
                         ${Utils.formatPnL(State.getOpenPnL())}
                     </div>

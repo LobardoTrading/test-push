@@ -63,6 +63,11 @@ def _ts(value):
     return value
 
 
+def _is_legacy_jwt(key):
+    """Old service_role keys are JWTs. sb_secret_ keys are opaque and must not be sent as Bearer."""
+    return key.startswith('eyJ') and key.count('.') == 2
+
+
 def _supabase(method, path, body=None, prefer='return=minimal'):
     base, key = _credentials()
     if not base:
@@ -70,8 +75,9 @@ def _supabase(method, path, body=None, prefer='return=minimal'):
     data = None if body is None else json.dumps(body).encode()
     req = urllib.request.Request(base + path, data=data, method=method)
     req.add_header('apikey', key)
-    req.add_header('Authorization', 'Bearer ' + key)
     req.add_header('Content-Type', 'application/json')
+    if _is_legacy_jwt(key):
+        req.add_header('Authorization', 'Bearer ' + key)
     if prefer:
         req.add_header('Prefer', prefer)
     try:

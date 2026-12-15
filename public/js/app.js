@@ -128,6 +128,16 @@ const App = {
             // Risk Manager is now in Settings modal
             this._showLoading(false);
             if (typeof CloudSync !== 'undefined') CloudSync.updateBadge();
+            if (typeof BacktestPanel !== 'undefined') BacktestPanel.init();
+            const onboard = document.getElementById('onboarding');
+            const dismiss = document.getElementById('onboardingDismiss');
+            if (onboard && localStorage.getItem('tp_onboarding_off') === '1') onboard.hidden = true;
+            if (dismiss && onboard) {
+                dismiss.addEventListener('click', () => {
+                    onboard.hidden = true;
+                    localStorage.setItem('tp_onboarding_off', '1');
+                });
+            }
 
             console.log('✅ Application initialized successfully');
             Utils.showNotification(`TheRealShortShady v${CONFIG.VERSION} listo`, 'success', 3000);

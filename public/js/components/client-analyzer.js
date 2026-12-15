@@ -33,8 +33,20 @@ const ClientAnalyzer = {
     /**
      * Main analyze function - works entirely client-side
      */
+    _closedOnly(candles, timeframe) {
+        if (!candles || candles.length < 3) return candles || [];
+        const last = candles[candles.length - 1];
+        const open = last.t || last.openTime || 0;
+        const ms = {
+            '1m': 60000, '3m': 180000, '5m': 300000, '15m': 900000, '30m': 1800000,
+            '1h': 3600000, '2h': 7200000, '4h': 14400000, '1d': 86400000, '1w': 604800000,
+        }[timeframe];
+        if (open && ms && Date.now() < open + ms - 1000) return candles.slice(0, -1);
+        return candles;
+    },
+
     analyze(symbol, direction, leverage, timeframe) {
-        const candles = State.candles;
+        const candles = this._closedOnly(State.candles, timeframe);
         if (!candles || candles.length < 21) {
             return this._createResult('WAIT', 'NEUTRAL', 30, 'Datos insuficientes');
         }
@@ -263,7 +275,7 @@ const ClientAnalyzer = {
             suggestedDirection = 'SHORT';
             score = Math.min(95, 50 + bearScore - bullScore);
         } else {
-            score = 40 + Math.random() * 10; // Uncertain
+            score = 45;
         }
 
         // Penalty if requested direction conflicts
