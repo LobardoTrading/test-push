@@ -987,17 +987,8 @@ const Positions = {
     },
 
     close(id) {
-        if (this._confirmingClose === id) {
-            this._confirmingClose = null;
-            this._selectedId = null;
-            Trading.closePosition(id, 'Manual');
-        } else {
-            this._confirmingClose = id;
-            Utils.showNotification('Click otra vez para confirmar cierre', 'warning', 3000);
-            setTimeout(() => {
-                if (this._confirmingClose === id) this._confirmingClose = null;
-            }, 3000);
-        }
+        this._selectedId = null;
+        Trading.closePosition(id, 'Manual');
     },
 
     subscribeToState() {

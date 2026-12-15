@@ -864,11 +864,6 @@ const Lab = {
 
     async _botCheck(id) {
         // Don't run bot checks while radar is scanning (prevents API overload)
-        if (this._scanRunning) {
-            console.log(`🧪 Bot ${id}: skipping check — radar scanning`);
-            return;
-        }
-        
         let bot = this._getBot(id);
         if (!bot || bot.status !== 'running') {
             if (this._intervals[id]) { clearInterval(this._intervals[id]); delete this._intervals[id]; }

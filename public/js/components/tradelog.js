@@ -41,8 +41,8 @@ const TradeLog = {
         if (history.length === 0) {
             container.innerHTML = `
                 <div class="log-empty">
-                    Sin trades registrados.<br>
-                    <small>Los trades cerrados aparecerán acá para auto-learning.</small>
+                    Todavía no hay operaciones cerradas.<br>
+                    <small>Cuando cierres un short, queda acá.</small>
                 </div>
             `;
             return;
