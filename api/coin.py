@@ -219,7 +219,9 @@ def snapshot(symbol):
         corr = _corr(_returns(raw.get('self1h')), _returns(raw.get('btc')))
 
     liq_rows = raw.get('liq') if isinstance(raw.get('liq'), list) else None
-    liq_reason = err.get('liq') or 'Binance no publica liquidaciones recientes sin clave'
+    liq_reason = 'Binance no publica liquidaciones recientes sin clave.'
+    if err.get('liq'):
+        liq_reason = 'Binance no publica liquidaciones recientes sin clave.'
     if liq_rows is not None:
         liq_value = []
         for row in liq_rows[:8]:
