@@ -101,13 +101,39 @@ def _run():
         result = analyze.build_signal(symbol, 'SHORT', klines, INTERVAL, 0.0, 0.0, 10, funding, None, source)
         text = _sentence(result)
         entered = result.get('decision') == 'ENTER' and result.get('direction') == 'SHORT'
-        log = {'at': analyze.time.strftime('%Y-%m-%dT%H:%M:%SZ', analyze.time.gmtime()), 'symbol': symbol, 'entered': entered, 'sentence': text}
+        positions = list(payload.get('positions') or [])
+        if entered and not positions and result.get('price') and result.get('tp') and result.get('sl'):
+            leverage = min(20, int(payload.get('maxLeverage') or 10))
+            margin = 100.0
+            positions = [{
+                'id': f"{row['bot_id']}-{candle}",
+                'symbol': symbol,
+                'direction': 'SHORT',
+                'entry': result['price'],
+                'tp': result['tp'],
+                'sl': result['sl'],
+                'leverage': leverage,
+                'margin': margin,
+                'size': margin * leverage,
+                'fee': margin * leverage * 0.0005,
+                'timestamp': analyze.time.strftime('%Y-%m-%dT%H:%M:%SZ', analyze.time.gmtime()),
+                'source': 'server',
+                'origin': 'server',
+            }]
+            _supabase(
+                'POST',
+                '/rest/v1/paper_positions?on_conflict=client_id,id',
+                [{'client_id': CLIENT, 'id': positions[0]['id'], 'payload': positions[0]}],
+                prefer='resolution=merge-duplicates,return=minimal',
+            )
+        log = {'at': analyze.time.strftime('%Y-%m-%dT%H:%M:%SZ', analyze.time.gmtime()), 'symbol': symbol, 'entered': bool(positions) and entered, 'sentence': text}
         decisions = [log] + list(payload.get('decisions') or [])[:39]
         payload.update({
             'lastCandleOpen': candle,
             'activity': text,
             'lastNote': text,
             'decisions': decisions,
+            'positions': positions,
             'server': True,
             'status': 'running',
             'maxLeverage': min(20, int(payload.get('maxLeverage') or 10)),
