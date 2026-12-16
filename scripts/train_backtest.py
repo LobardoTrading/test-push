@@ -708,7 +708,27 @@ def self_check():
         {'name': 'Calidad', 'signal': 'GREEN', 'score': 100, 'weight': 1.3},
     ])
     assert decision == 'ENTER'
-    print(json.dumps({'selfCheck': 'ok', 'forward': round(pnl, 6)}))
+    both = [
+        {'t': 1, 'o': 100, 'h': 101, 'l': 99, 'c': 100},
+        {'t': 2, 'o': 100, 'h': 105, 'l': 94, 'c': 100},
+    ]
+    stop = paper_engine.settle_position(
+        {'entry': 100, 'sl': 103, 'tp': 95, 'direction': 'SHORT', 'entryCandleOpen': 1, 'margin': 100, 'leverage': 10},
+        both,
+    )
+    assert stop and stop['reason'] == 'tope'
+    target = paper_engine.settle_position(
+        {'entry': 100, 'sl': 110, 'tp': 95, 'liq': 120, 'direction': 'SHORT', 'entryCandleOpen': 1, 'margin': 100, 'leverage': 10},
+        [{'t': 2, 'o': 100, 'h': 101, 'l': 94, 'c': 98}],
+    )
+    assert target and target['reason'] == 'objetivo'
+    flat = [{'t': i, 'o': 100, 'h': 100.2, 'l': 99.8, 'c': 100} for i in range(2, 20)]
+    timed = paper_engine.settle_position(
+        {'entry': 100, 'sl': 110, 'tp': 90, 'direction': 'SHORT', 'entryCandleOpen': 1, 'margin': 100, 'leverage': 10},
+        flat,
+    )
+    assert timed and timed['reason'] == 'tiempo' and timed['held'] == 16
+    print(json.dumps({'selfCheck': 'ok', 'forward': round(pnl, 6), 'close': stop['reason']}))
 
 
 def aggregate_agents(rows):

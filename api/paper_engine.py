@@ -62,6 +62,94 @@ def fill_short(bars, signal_index, sl, tp):
     }
 
 
+def _money(price):
+    text = f'{float(price):,.2f}'
+    return '$' + text.replace(',', 'X').replace('.', ',').replace('X', '.')
+
+
+def settle_position(position, bars, max_hold=MAX_HOLD):
+    """Walk closed candles after the entry. Stop wins if the same bar hits both sides."""
+    if not position or not bars:
+        return None
+    direction = position.get('direction') or 'SHORT'
+    try:
+        entry = float(position['entry'])
+        sl = float(position['sl']) if position.get('sl') not in (None, '') else None
+        tp = float(position['tp']) if position.get('tp') not in (None, '') else None
+    except (TypeError, ValueError, KeyError):
+        return None
+    if entry <= 0:
+        return None
+    lev = float(position.get('leverage') or MAX_LEVERAGE) or MAX_LEVERAGE
+    try:
+        liq = float(position['liq']) if position.get('liq') not in (None, '') else None
+    except (TypeError, ValueError):
+        liq = None
+    if liq is None:
+        liq = entry * (1 + LIQ_MOVE) if direction == 'SHORT' else entry * (1 - LIQ_MOVE)
+    entry_open = int(position.get('entryCandleOpen') or 0)
+    after = [bar for bar in bars if int(bar.get('t') or 0) > entry_open]
+    for held, bar in enumerate(after, start=1):
+        high = float(bar['h'])
+        low = float(bar['l'])
+        if direction == 'SHORT':
+            hit_sl = sl is not None and high >= sl
+            hit_tp = tp is not None and low <= tp
+            hit_liq = high >= liq
+            # Same candle reaching the stop and the target counts the stop.
+            # The stop is also closer than liquidation as price rises.
+            if hit_sl and (hit_tp or not hit_liq or (sl is not None and sl <= liq)):
+                return _close(position, sl * (1 + SLIP), 'tope', bar, held,
+                              f'Cerró en el tope: el precio subió a {_money(sl * (1 + SLIP))}')
+            if hit_liq:
+                return _close(position, liq * (1 + SLIP), 'liquidacion', bar, held,
+                              f'Cerró por liquidación: el precio subió a {_money(liq * (1 + SLIP))}')
+            if hit_tp:
+                return _close(position, tp * (1 - SLIP), 'objetivo', bar, held,
+                              f'Cerró en el objetivo: el precio bajó a {_money(tp * (1 - SLIP))}')
+        else:
+            hit_sl = sl is not None and low <= sl
+            hit_tp = tp is not None and high >= tp
+            hit_liq = low <= liq
+            if hit_sl or (hit_tp and hit_sl):
+                return _close(position, sl * (1 - SLIP), 'tope', bar, held,
+                              f'Cerró en el tope: el precio bajó a {_money(sl * (1 - SLIP))}')
+            if hit_liq and not hit_sl:
+                return _close(position, liq * (1 - SLIP), 'liquidacion', bar, held,
+                              f'Cerró por liquidación: el precio bajó a {_money(liq * (1 - SLIP))}')
+            if hit_tp:
+                return _close(position, tp * (1 + SLIP), 'objetivo', bar, held,
+                              f'Cerró en el objetivo: el precio subió a {_money(tp * (1 + SLIP))}')
+        if held >= max_hold:
+            raw = float(bar['c'])
+            exit_price = raw * (1 + SLIP) if direction == 'SHORT' else raw * (1 - SLIP)
+            return _close(position, exit_price, 'tiempo', bar, held,
+                          f'Cerró por tiempo: llevaba {held} velas y el precio estaba en {_money(exit_price)}')
+    return None
+
+
+def _close(position, exit_price, reason, bar, held, sentence):
+    entry = float(position['entry'])
+    leverage = float(position.get('leverage') or MAX_LEVERAGE) or MAX_LEVERAGE
+    margin = float(position.get('margin') or 100)
+    size = float(position.get('size') or margin * leverage)
+    direction = position.get('direction') or 'SHORT'
+    if direction == 'SHORT':
+        pnl = (entry - exit_price) / entry * size - size * FEE * 2
+    else:
+        pnl = (exit_price - entry) / entry * size - size * FEE * 2
+    pnl_pct = pnl / margin if margin else 0.0
+    return {
+        'exit': exit_price,
+        'reason': reason,
+        'sentence': sentence,
+        'pnl': pnl,
+        'pnlPct': pnl_pct,
+        'closeTime': int(bar['t']),
+        'held': held,
+    }
+
+
 def metrics(trades):
     if not trades:
         return {
