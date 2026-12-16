@@ -481,33 +481,50 @@ def analyze(symbol, direction, candles, price, btc_change, eth_change, base_lev=
     if len(critical_reds) >= 2:
         reasons = [f"{r['name']}: {r['reason']}" for r in critical_reds]
         return {'decision': 'CANCEL', 'confidence': 0, 'leverage': 0,
-                'reason': f"STOP - {' + '.join(reasons)}", 'bots': results}
+                'reason': _human_reason('CANCEL', critical_reds, 0), 'bots': results}
     # Single critical RED with very low score = still cancel (extreme case)
     if len(critical_reds) == 1 and critical_reds[0]['score'] == 0:
         return {'decision': 'CANCEL', 'confidence': 0, 'leverage': 0,
-                'reason': f"STOP - {critical_reds[0]['name']}: {critical_reds[0]['reason']}", 'bots': results}
+                'reason': _human_reason('CANCEL', critical_reds, 0), 'bots': results}
 
     greens = len([r for r in results if r['signal'] == 'GREEN'])
     yellows = len([r for r in results if r['signal'] == 'YELLOW'])
     reds = len([r for r in results if r['signal'] == 'RED'])
     total_w = sum(r.get('weight', 1) for r in results)
     confidence = int(sum((r['score'] / 100) * r.get('weight', 1) for r in results) / total_w * 100) if total_w else 50
+    lev = min(20, int(base_lev or 10))
 
     if greens >= 5 and reds == 0 and confidence >= 70:
-        lev = min(60, base_lev)
         return {'decision': 'ENTER', 'confidence': confidence, 'leverage': lev,
-                'reason': f'Excelente ({greens}G {yellows}Y) - Conf: {confidence}%', 'bots': results}
+                'reason': _human_reason('ENTER', results, confidence), 'bots': results}
     elif greens >= 4 and reds == 0 and confidence >= 60:
-        lev = min(50, base_lev)
         return {'decision': 'ENTER', 'confidence': confidence, 'leverage': lev,
-                'reason': f'Buena señal ({greens}G {yellows}Y) - Conf: {confidence}%', 'bots': results}
+                'reason': _human_reason('ENTER', results, confidence), 'bots': results}
     elif greens >= 3 and reds <= 1 and confidence >= 55:
-        lev = min(40, base_lev)
         return {'decision': 'ENTER', 'confidence': confidence, 'leverage': lev,
-                'reason': f'Aceptable ({greens}G {yellows}Y {reds}R) - Conf: {confidence}%', 'bots': results}
+                'reason': _human_reason('ENTER', results, confidence), 'bots': results}
     else:
         return {'decision': 'WAIT', 'confidence': confidence, 'leverage': 0,
-                'reason': f'Esperar ({greens}G {yellows}Y {reds}R) - Conf: {confidence}%', 'bots': results}
+                'reason': _human_reason('WAIT', results, confidence), 'bots': results}
+
+
+def _human_reason(decision, results, confidence):
+    """One sentence a person can read. No green/yellow counts."""
+    def bit(row):
+        why = (row.get('reason') or '').split('|')[0].strip()
+        name = row.get('name') or 'Lectura'
+        return f'{name}: {why}' if why else name
+
+    favor = [bit(r) for r in results if r.get('signal') == 'GREEN'][:2]
+    against = [bit(r) for r in results if r.get('signal') == 'RED'][:2]
+    if decision == 'ENTER':
+        extra = '. '.join(favor) or 'Las lecturas de la vela cerrada van en la misma dirección'
+        return f'La vela cerrada acompaña la entrada ({confidence}%). {extra}.'
+    if decision == 'CANCEL':
+        extra = '. '.join(against) or 'Hay lecturas críticas en contra'
+        return f'No operar. {extra}.'
+    extra = '. '.join(against) or '. '.join(favor[:1]) or 'Las lecturas no coinciden'
+    return f'No entra ({confidence}%). {extra}.'
 
 
 # === TP/SL CALCULATION ===
@@ -736,7 +753,11 @@ class handler(BaseHTTPRequestHandler):
 
             symbol = (body.get('symbol') or 'BTC').upper().replace('USDT', '')
             direction = (body.get('direction') or 'SHORT').upper()
-            base_lev = body.get('leverage') or 50
+            try:
+                base_lev = int(body.get('leverage') or 10)
+            except (TypeError, ValueError):
+                base_lev = 10
+            base_lev = max(1, min(20, base_lev))
             interval = body.get('interval') or '15m'
 
             if direction not in ('LONG', 'SHORT'):
@@ -818,6 +839,21 @@ class handler(BaseHTTPRequestHandler):
             if result.get('error'):
                 self._send_json(400, result)
                 return
+            try:
+                import sys
+                from pathlib import Path
+                sys.path.insert(0, str(Path(__file__).resolve().parent))
+                from coin import snapshot, short_sentence
+                snap = snapshot(symbol)
+                result['futures'] = snap
+                sentence = short_sentence(snap)
+                if sentence and direction == 'SHORT':
+                    notes = list(result.get('short_notes') or [])
+                    if sentence not in notes:
+                        notes.append(sentence)
+                    result['short_notes'] = notes
+            except Exception as snap_err:
+                result['futures'] = {'error': str(snap_err)}
             _signal_cache[signal_key] = result
             if len(_signal_cache) > 80:
                 _signal_cache.pop(next(iter(_signal_cache)))

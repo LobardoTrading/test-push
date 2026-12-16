@@ -293,6 +293,24 @@
     }
 }
 
+.coin-panel, .plain-board { color: var(--text); }
+.coin-panel h3, .plain-board h3, .plain-log h3, .plain-learn h3 { font-size: 14px; margin: 0 0 8px; }
+.coin-row { display: flex; flex-wrap: wrap; gap: 6px 10px; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+.coin-row small, .plain-note, .lab-lev-note, .coin-note { color: var(--muted); font-size: 11px; }
+.coin-ohlc { margin: 0; padding-left: 16px; font-size: 12px; }
+.plain-bot { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; background: #10243f; cursor: pointer; }
+.plain-bot.on { border-color: #8eb4ff; }
+.plain-bot header, .plain-bot dl { display: flex; justify-content: space-between; gap: 8px; }
+.plain-bot dl { margin: 8px 0; }
+.plain-bot dt { color: var(--muted); font-size: 11px; }
+.plain-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.plain-actions button, .lab-lev select, .plain-actions select { background: #16376b; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+.plain-log ul, .plain-learn ul, .agent-notes { margin: 0; padding-left: 16px; font-size: 13px; }
+.agent-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.agent-table th, .agent-table td { border-bottom: 1px solid var(--line); text-align: left; padding: 6px 4px; }
+.lab-bot-now { font-size: 12px; margin: 6px 0; }
+.lab-lev { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+
 .detail-row {
     display: flex;
     justify-content: space-between;

@@ -40,6 +40,10 @@ const Dashboard = {
     },
 
     render() {
+        if (typeof LearnBoard !== 'undefined') {
+            LearnBoard.render();
+            return;
+        }
         const container = document.getElementById('dashboardContent');
         if (!container) return;
 

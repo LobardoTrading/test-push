@@ -20,6 +20,7 @@ PUBLIC = os.path.join(ROOT, 'public')
 sys.path.insert(0, os.path.join(ROOT, 'api'))
 
 import analyze  # noqa: E402
+import coin  # noqa: E402
 import backtest  # noqa: E402
 import depth  # noqa: E402
 import klines  # noqa: E402
@@ -29,6 +30,7 @@ import symbols  # noqa: E402
 
 GET_ROUTES = {
     '/api/prices': prices,
+    '/api/coin': coin,
     '/api/backtest': backtest,
     '/api/klines': klines,
     '/api/symbols': symbols,

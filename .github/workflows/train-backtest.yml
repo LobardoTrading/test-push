@@ -1,0 +1,10 @@
+name: train-backtest
+on:
+  push:
+  pull_request:
+jobs:
+  self-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/train_backtest.py --self-check

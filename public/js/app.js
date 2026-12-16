@@ -130,6 +130,7 @@ const App = {
             this._showLoading(false);
             if (typeof CloudSync !== 'undefined') CloudSync.updateBadge();
             if (typeof BacktestPanel !== 'undefined') BacktestPanel.init();
+            if (typeof CoinPanel !== 'undefined') CoinPanel.init();
             const onboard = document.getElementById('onboarding');
             const dismiss = document.getElementById('onboardingDismiss');
             if (onboard && localStorage.getItem('tp_onboarding_off') === '1') onboard.hidden = true;

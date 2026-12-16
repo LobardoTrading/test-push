@@ -97,10 +97,10 @@ const SignalPipeline = {
 
             // Log al EventFeed
             const icon = result.decision === 'ENTER' ? '🟢' : result.decision === 'WAIT' ? '🟡' : '🔴';
+            const side = result.direction === 'LONG' ? 'largo' : 'corto';
+            const verb = result.decision === 'ENTER' ? `entrar en ${side}` : 'no entrar';
             EventFeed.log('pipeline', icon,
-                `${symbol}: ${result.decision} ${result.direction || '?'} ` +
-                `(${result.confidence || 0}% · ${greenBots}/${totalBots} bots · ${(alignment * 100).toFixed(0)}% align)` +
-                (smartFiltered ? ' [SmartEngine filtered]' : ''),
+                `${symbol}: ${verb}. ${result.reason || ''}`.replace(/\s+/g, ' ').trim(),
                 { result, pipeline: result._pipeline }
             );
 

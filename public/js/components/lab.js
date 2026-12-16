@@ -190,7 +190,7 @@ const Lab = {
                         </div>
                         ${isEntry ? `
                             <div class="radar-item-bottom">
-                                R:R ${op.rr} · Bots ${op.greenBots}/${op.totalBots} · $${Utils.formatPrice(op.price)}
+                                Relación ${op.rr} · ${op.greenBots} de ${op.totalBots} lecturas a favor · $${Utils.formatPrice(op.price)}
                             </div>
                         ` : `
                             <div class="radar-item-bottom">${op.reason ? op.reason.substring(0, 60) : 'Sin señal'}</div>
@@ -524,7 +524,7 @@ const Lab = {
             <div class="lab-bot-card ${isRunning ? 'running' : ''} ${bot.status === 'archived' ? 'archived' : ''}" data-id="${bot.id}">
                 <div class="lab-bot-header">
                     <div class="lab-bot-name">${bot.name}${autoTag}</div>
-                    <div class="lab-bot-status ${bot.status}">${isRunning ? '● Corriendo' : bot.status === 'archived' ? '📦 Archivado' : '○ Detenido'}</div>
+                    <div class="lab-bot-status ${bot.status}">${this.describeState(bot)}</div>
                 </div>
                 <div class="lab-bot-info">
                     <span class="lab-bot-symbol">${bot.symbol}USDT</span>
@@ -586,6 +586,13 @@ const Lab = {
                         }).join('')}
                     </div>
                 ` : ''}
+                <p class="lab-bot-now">${bot.activity || bot.lastNote || 'Todavía no revisó.'}</p>
+                <label class="lab-lev">Tope de apalancamiento
+                    <select onchange="Lab.setMaxLeverage('${bot.id}', this.value)">
+                        ${[5, 10, 15, 20].map(v => `<option value="${v}" ${(bot.maxLeverage || 10) == v ? 'selected' : ''}>${v}x</option>`).join('')}
+                    </select>
+                </label>
+                <p class="lab-lev-note">10x es el inicio. Con 50x, un movimiento del 2% liquida.</p>
                 <div class="lab-bot-meta">
                     <span>Revisiones: ${bot.checksRun || 0}</span>
                     <span>${bot.lastCheck ? new Date(bot.lastCheck).toLocaleTimeString('es-AR', {hour:'2-digit',minute:'2-digit'}) : '--'}</span>
@@ -596,9 +603,10 @@ const Lab = {
                         <button class="lab-btn lab-btn-delete" onclick="Lab.confirmDelete('${bot.id}')" title="Eliminar permanentemente">🗑</button>
                     ` : `
                         ${isRunning
-                            ? `<button class="lab-btn lab-btn-stop" onclick="Lab.stopBot('${bot.id}')">⏹ Detener</button>`
-                            : `<button class="lab-btn lab-btn-start" onclick="Lab.startBot('${bot.id}')">▶ Iniciar</button>`
+                            ? `<button class="lab-btn lab-btn-stop" onclick="Lab.stopBot('${bot.id}')">Pausa</button>`
+                            : `<button class="lab-btn lab-btn-start" onclick="Lab.startBot('${bot.id}')">Iniciar</button>`
                         }
+                        <button class="lab-btn" onclick="Lab.resetBot('${bot.id}')">Reiniciar</button>
                         <button class="lab-btn lab-btn-knowledge" onclick="Lab.showKnowledge('${bot.id}')">📚 ${knowledgeCount}</button>
                         <button class="lab-btn lab-btn-archive" onclick="Lab.archiveBot('${bot.id}')" title="Archivar bot">📦</button>
                         <button class="lab-btn lab-btn-delete" onclick="Lab.confirmDelete('${bot.id}')" title="Eliminar bot">🗑</button>
@@ -638,6 +646,16 @@ const Lab = {
                     <div class="setting-group">
                         <label class="setting-label">Capital inicial (USDT)</label>
                         <input type="number" id="labBotWallet" class="setting-input" value="100" min="10" max="100000" step="10">
+                    </div>
+                    <div class="setting-group">
+                        <label class="setting-label">Tope de apalancamiento</label>
+                        <select id="labBotLev" class="setting-input">
+                            <option value="5">5x</option>
+                            <option value="10" selected>10x</option>
+                            <option value="15">15x</option>
+                            <option value="20">20x</option>
+                        </select>
+                        <p class="lab-lev-note">10x es el inicio. Con 50x, un movimiento del 2% liquida. El tope de esta pantalla es 20x.</p>
                     </div>
                     <div class="setting-group">
                         <label class="setting-label">Modo</label>
@@ -687,6 +705,8 @@ const Lab = {
             name, symbol, mode, temperature,
             initialWallet: wallet, initialBalance: wallet, currentBalance: wallet,
             status: 'idle', positions: [], trades: [], knowledge: [], learned: {},
+            maxLeverage: Math.min(20, parseInt(document.getElementById('labBotLev')?.value, 10) || 10),
+            decisions: [], lessons: [],
             stats: { trades: 0, wins: 0, losses: 0, totalPnl: 0 },
             checksRun: 0, lastCheck: null, createdAt: new Date().toISOString()
         };
@@ -862,6 +882,78 @@ const Lab = {
         }
     },
 
+    describeState(bot) {
+        if ((bot.positions || []).length) return 'En una operación';
+        if (bot.status === 'running') {
+            if (bot.nextCheckAt && Date.now() < new Date(bot.nextCheckAt).getTime() - 1500) return 'Esperando';
+            return 'Revisando';
+        }
+        if (!bot.lastCheck) return 'Sin iniciar';
+        return 'En pausa';
+    },
+
+    _stripCodes(text) {
+        return String(text || '').replace(/\s*\(\d+\s*G[^)]*\)/gi, '').replace(/\s+/g, ' ').trim();
+    },
+
+    _whyYes(result) {
+        const notes = (result.short_notes || []).filter(Boolean).map(s => this._stripCodes(s));
+        const reason = this._stripCodes(result.reason || '');
+        return ['Entró en corto.', reason, notes[0]].filter(Boolean).join(' ');
+    },
+
+    _whyNot(bot, result) {
+        if (result.short_filter === 'tendencia_alcista') {
+            return 'No entró: la moneda viene subiendo y el RSI no está alto.';
+        }
+        if (result.short_filter === 'funding_caro') {
+            return 'No entró: el funding está muy negativo y el corto sale caro.';
+        }
+        const decision = (result.decision || '').toUpperCase();
+        const temp = this.TEMPERATURES[bot.temperature] || this.TEMPERATURES.normal;
+        if (decision === 'ENTER' && (result.confidence || 0) < temp.minConfidence) {
+            return `No entró: la confianza es ${Math.round(result.confidence || 0)}%, y este bot pide al menos ${temp.minConfidence}%.`;
+        }
+        if (decision === 'ENTER' && result.direction === 'LONG') {
+            return 'No entró: la señal salió en largo y este bot opera cortos.';
+        }
+        const reds = (result.bots || []).filter(b => String(b.signal || '').toUpperCase() === 'RED').slice(0, 2);
+        if (reds.length) {
+            const bit = reds.map(b => `${b.name}: ${this._stripCodes((b.reason || '').split('|')[0])}`).join('. ');
+            return `No entró: ${bit}.`;
+        }
+        const note = (result.short_notes || [])[0];
+        return `No entró: ${this._stripCodes(note || result.reason || 'la vela cerrada no junta acuerdo')}.`;
+    },
+
+    setMaxLeverage(id, value) {
+        const n = Math.min(20, Math.max(1, parseInt(value, 10) || 10));
+        this._updateBot(id, { maxLeverage: n });
+        this.render();
+        if (typeof LearnBoard !== 'undefined') LearnBoard.render();
+    },
+
+    resetBot(id) {
+        const bot = this._getBot(id);
+        if (!bot) return;
+        if (!confirm(`Reiniciar ${bot.name}. Vuelve el capital inicial y se borra el aprendizaje de este bot.`)) return;
+        this._updateBot(id, {
+            currentBalance: bot.initialWallet,
+            positions: [],
+            trades: [],
+            knowledge: [],
+            learned: {},
+            lessons: [],
+            decisions: [],
+            stats: { trades: 0, wins: 0, losses: 0, totalPnl: 0 },
+            checksRun: 0,
+            lastNote: 'Reiniciado.',
+            activity: 'Reiniciado. Todavía no revisó.',
+        });
+        this.render();
+        Utils.showNotification(`${bot.name} reiniciado`, 'info');
+    },
+
     async _botCheck(id) {
         // Don't run bot checks while radar is scanning (prevents API overload)
         let bot = this._getBot(id);
@@ -882,6 +974,8 @@ const Lab = {
         bot = this._getBot(id);
 
         if ((bot.positions || []).length > 0) {
+            const pos = bot.positions[0];
+            this._updateBot(id, { activity: `En corto en ${pos.symbol}. Sigue la operación abierta.` });
             this._renderIfOpen();
             return;
         }
@@ -898,34 +992,35 @@ const Lab = {
 
             if (!result) return;
 
-            this._skipNote = result.reason || 'Sin entrada';
-            if (this._evaluateBotEntry(bot, result)) {
-                // Risk Manager gate — última barrera antes de abrir
-                if (typeof RiskManager !== 'undefined') {
-                    const riskCheck = RiskManager.canTrade(bot);
-                    if (!riskCheck.allowed) {
-                        console.log(`🛡️ ${bot.name}: BLOCKED by Risk Manager — ${riskCheck.reason}`);
-                        return;
-                    }
-                }
-                console.log(`🧪 ${bot.name}: ENTERING ${result.direction}`);
-                this._updateBot(id, {
-                    lastNote: `Entró ${result.direction}. ${result.reason || ''}`.trim(),
-                    lastDecision: result.decision,
-                    lastConfidence: result.confidence,
-                    lastDirection: result.direction,
-                });
-                this._botOpenPosition(id, result);
-            } else {
-                const notes = (result.short_notes || []).join(' · ');
-                this._updateBot(id, {
-                    lastNote: [this._skipNote, notes].filter(Boolean).join(' · '),
-                    lastDecision: result.decision,
-                    lastConfidence: result.confidence,
-                    lastDirection: result.direction,
-                });
-                EventFeed.botCheck(bot.name, result);
+            const wanted = this._evaluateBotEntry(bot, result);
+            let blocked = '';
+            if (wanted && typeof RiskManager !== 'undefined') {
+                const riskCheck = RiskManager.canTrade(bot);
+                if (!riskCheck.allowed) blocked = riskCheck.reason || 'el riesgo no deja operar';
             }
+            const entered = wanted && !blocked;
+            const sentence = blocked
+                ? `No entró: ${blocked}`
+                : (entered ? this._whyYes(result) : this._whyNot(bot, result));
+            const every = { scalping: 45000, intraday: 60000, swing: 120000, position: 240000 }[bot.mode] || 60000;
+            const next = new Date(Date.now() + every);
+            const nextLabel = next.toLocaleTimeString('es-AR', {
+                hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires',
+            });
+            const log = { at: new Date().toISOString(), symbol: bot.symbol, entered, sentence };
+            this._updateBot(id, {
+                lastNote: sentence,
+                lastDecision: result.decision,
+                lastConfidence: result.confidence,
+                lastDirection: result.direction,
+                decisions: [log, ...(bot.decisions || [])].slice(0, 40),
+                activity: entered
+                    ? `Entró en corto en ${bot.symbol}. Próxima revisión ${nextLabel}.`
+                    : `Revisó ${bot.symbol}. Próxima revisión ${nextLabel}.`,
+                nextCheckAt: next.toISOString(),
+            });
+            if (entered) this._botOpenPosition(id, result);
+            else if (typeof EventFeed !== 'undefined') EventFeed.botCheck(bot.name, result);
         } catch (e) {
             console.error(`Bot ${bot.name} error:`, e);
             EventFeed.error(`Bot ${bot.name}`, e);
@@ -1179,7 +1274,9 @@ const Lab = {
         }
 
         const sniperCfg = typeof Autonomy !== 'undefined' ? Autonomy.getSniperConfig() : null;
-        const leverage = sniperCfg ? sniperCfg.leverage : (result.leverage || CONFIG.MODES[bot.mode]?.lev || 10);
+        const cap = Math.min(20, Math.max(1, parseInt(bot.maxLeverage, 10) || 10));
+        const rawLev = sniperCfg ? sniperCfg.leverage : (result.leverage || cap);
+        const leverage = Math.max(1, Math.min(cap, rawLev));
         
         // Dynamic position sizing — Sniper overrides RiskManager
         let margin;
@@ -1753,6 +1850,7 @@ const Lab = {
     _renderIfOpen() {
         const overlay = document.getElementById('labOverlay');
         if (overlay && overlay.classList.contains('active')) this.render();
+        if (typeof LearnBoard !== 'undefined' && LearnBoard._open) LearnBoard.render();
     },
 
     // ═══════════════════════════════════════

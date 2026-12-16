@@ -164,12 +164,9 @@
                                 <label>Apalancamiento</label>
                                 <select id="orderLeverage">
                                     <option value="5">5x</option>
-                                    <option value="10">10x</option>
-                                    <option value="20" selected>20x</option>
-                                    <option value="50">50x</option>
-                                    <option value="75">75x</option>
-                                    <option value="100">100x</option>
-                                    <option value="125">125x</option>
+                                    <option value="10" selected>10x</option>
+                                    <option value="15">15x</option>
+                                    <option value="20">20x</option>
                                 </select>
                             </div>
                         </div>
@@ -218,6 +215,7 @@
 
             <!-- Analysis Tab -->
             <div class="sidebar-content active" id="sidebar-analysis">
+                <section class="coin-panel" id="coinPanel"></section>
                 <section class="backtest-card" id="backtestMount">
                     <div class="backtest-head">
                         <h3>Resultado del short en el pasado</h3>
@@ -477,6 +475,8 @@
     <script src="js/components/learning-stats.js"></script>
     <script src="js/components/quick-performance.js"></script>
     <script src="js/components/scanner.js"></script>
+    <script src="js/components/learn-board.js"></script>
+    <script src="js/components/coin-panel.js"></script>
     <script src="js/components/dashboard.js"></script>
     <script src="js/components/backtest-panel.js"></script>
     <script src="js/components/mobile-nav.js"></script>

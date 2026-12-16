@@ -4,6 +4,9 @@
   "rewrites": [
     { "source": "/((?!api/).*)", "destination": "/public/$1" }
   ],
+  "crons": [
+    { "path": "/api/tick", "schedule": "*/15 * * * *" }
+  ],
   "headers": [
     {
       "source": "/(.*)",

@@ -136,7 +136,14 @@ const Utils = {
     _lastNotifTime: 0,
 
     showNotification(message, type = 'info', duration = 5000) {
-        // Deduplicate: skip if same message is already queued or visible
+        message = String(message == null ? '' : message)
+            .replace(/\s*\(\d+\s*G[^)]*\)/gi, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+        if (!message) return;
+        this._initToastContainer();
+        const visible = [...(this._toastContainer?.children || [])].some((el) => (el.textContent || '').trim() === message);
+        if (visible) return;
         if (this._notifQueue.some(n => n.message === message)) return;
 
         this._notifQueue.push({ message, type, duration });
