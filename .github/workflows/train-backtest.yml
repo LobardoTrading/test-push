@@ -8,3 +8,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 scripts/train_backtest.py --self-check
+      - run: python3 scripts/train_fast_short.py --self-check

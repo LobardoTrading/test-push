@@ -22,10 +22,13 @@ const LearnBoard = {
                 ${bots.length ? bots.map(bot => this._row(bot)).join('') : '<p class="plain-empty">Todavía no hay bots. Creá uno en Lab.</p>'}
                 ${selected ? this._log(selected) : ''}
                 ${this._learn(selected)}
+                ${this._fast()}
+                ${this._smallAccount()}
             </section>
         `;
         if (!this._serverLoaded) this._loadServer();
         if (!this._trainingLoaded) this._loadTraining();
+        if (!this._fastLoaded) this._loadFast();
     },
 
     _row(bot) {
@@ -57,7 +60,7 @@ const LearnBoard = {
                         : `<button type="button" onclick="event.stopPropagation(); Lab.startBot('${bot.id}')">Iniciar</button>`}
                     <button type="button" onclick="event.stopPropagation(); Lab.resetBot('${bot.id}')">Reiniciar</button>
                     <label>Tope <select onclick="event.stopPropagation()" onchange="Lab.setMaxLeverage('${bot.id}', this.value)">
-                        ${[5, 10, 15, 20].map(v => `<option value="${v}" ${(bot.maxLeverage || 10) == v ? 'selected' : ''}>${v}x</option>`).join('')}
+                        ${[10, 20, 30, 50].map(v => `<option value="${v}" ${(bot.maxLeverage || 10) == v ? 'selected' : ''}>${v}x</option>`).join('')}
                     </select></label>
                 </div>`}
             </article>
@@ -139,6 +142,103 @@ const LearnBoard = {
             if (this._open) this.render();
         } catch (e) {
             this._server = [];
+        }
+    },
+
+    _fmtPct(n) {
+        if (n == null || Number.isNaN(n)) return '—';
+        return `${(n * 100).toFixed(2).replace('.', ',')}%`;
+    },
+
+    _cell(block) {
+        if (!block || block.skipped) return block && block.skipped ? block.skipped : '—';
+        if (!block.trades) return 'sin operaciones';
+        const a100 = block.account100 || {};
+        return `${block.trades} op · margen ${this._fmtPct(block.expectancyMargin)} · factor ${Number(block.profitFactor).toFixed(2)} · aciertos ${Math.round(block.winRate * 100)}% · liquidaciones ${block.liquidations} · cuenta de 100: ${this._fmtPct(a100.netReturn)}`;
+    },
+
+    _mini(block) {
+        if (!block || block.skipped) return block && block.skipped ? 'tope después de la liquidación' : '—';
+        if (!block.trades) return 'sin operaciones';
+        const ruin = block.account100 && block.account100.ruined ? ' · cuenta fundida' : '';
+        return `${block.trades} op · ${this._fmtPct(block.expectancyMargin)} · factor ${Number(block.profitFactor).toFixed(2)}${ruin}`;
+    },
+
+    _fast() {
+        const run = this._fastRun;
+        if (!run) {
+            return '<section class="plain-learn" id="fastShort"><h3>Cortos rápidos, cuenta chica</h3><p>Todavía no está el resultado de esa prueba.</p></section>';
+        }
+        const rows = (run.families || []).map(fam => {
+            if (fam.skipped) {
+                return `<tr><td>${fam.name}</td><td>${fam.interval || ''}</td><td colspan="5">${fam.skipped}</td></tr>`;
+            }
+            const line = (fee) => {
+                const side = fam.test && fam.test[fee];
+                if (!side) return '';
+                return `<tr>
+                    <td>${fam.name}</td>
+                    <td>${fam.interval} · ${fee === 'taker' ? 'tomador' : 'límite'}</td>
+                    <td>${this._mini(side['10'])}</td>
+                    <td>${this._mini(side['20'])}</td>
+                    <td>${this._mini(side['30'])}</td>
+                    <td>${this._mini(side['50'])}</td>
+                </tr>`;
+            };
+            return line('taker') + line('maker');
+        }).join('');
+        const five = (run.coverage || []).filter(row => row.interval === '5m');
+        const one = (run.coverage || []).filter(row => row.interval === '1m');
+        const span = (rows) => {
+            if (!rows.length) return 'sin datos';
+            const from = rows.map(r => r.from).filter(Boolean).sort()[0];
+            const to = rows.map(r => r.to).filter(Boolean).sort().slice(-1)[0];
+            const miss = rows.reduce((s, r) => s + (r.missingPct || 0), 0) / rows.length;
+            const oi = rows.filter(r => r.oiCoveredPct != null);
+            const oiAvg = oi.length ? oi.reduce((s, r) => s + r.oiCoveredPct, 0) / oi.length : null;
+            return `${rows.length} pares, ${from || '—'} a ${to || '—'}, velas faltantes ${miss.toFixed(2).replace('.', ',')}%${oiAvg == null ? '' : `, interés abierto en ${oiAvg.toFixed(0)}% de las velas`}`;
+        };
+        const verdict = run.verdict || '';
+        const closest = verdict.includes('Lo más cercano')
+            ? 'Lo más cercano' + verdict.split('Lo más cercano')[1].split('Ninguna idea')[0].trim()
+            : '';
+        return `<section class="plain-learn" id="fastShort">
+            <h3>Cortos rápidos, cuenta chica</h3>
+            <p>${run.installed ? 'Hay una idea que pasa la regla. Sigue en simulado.' : 'Ninguna idea se instaló. En la parte que no se tocó, ninguna gana en 20x, 30x y 50x después de comisiones.'}</p>
+            ${closest ? `<p>${closest}</p>` : ''}
+            <p class="plain-note">${run.rule || ''}</p>
+            <table class="agent-table">
+                <thead><tr><th>Idea</th><th>Costo</th><th>10x</th><th>20x</th><th>30x</th><th>50x</th></tr></thead>
+                <tbody>${rows}</tbody>
+            </table>
+            <p class="plain-note">5 minutos: ${span(five)}. 1 minuto: ${span(one)}. Cada celda es la parte no tocada: operaciones, expectativa sobre el margen y factor de ganancia.</p>
+            <p class="plain-note">${verdict}</p>
+        </section>`;
+    },
+
+    _smallAccount() {
+        return `<section class="plain-learn" id="smallAccount">
+            <h3>Cuenta chica, margen aislado</h3>
+            <p>Pensada para 50 o 100 USDT. Cada operación usa una parte de la cuenta, no toda. Si se liquida, se pierde ese margen y el resto sigue.</p>
+            <ul>
+                <li>10x: un movimiento en contra de cerca de 9,6% liquida ese margen.</li>
+                <li>20x: cerca de 4,6%.</li>
+                <li>30x: cerca de 2,9%.</li>
+                <li>50x: cerca de 1,6%. Con comisiones de mercado, el costo de ida y vuelta se come cerca del 7% de ese margen.</li>
+            </ul>
+            <p class="plain-note">Sigue siendo simulado. No se envían órdenes a Binance.</p>
+        </section>`;
+    },
+
+    async _loadFast() {
+        this._fastLoaded = true;
+        try {
+            const res = await fetch('/data/train-fast-short-20261217.json');
+            if (!res.ok) return;
+            this._fastRun = await res.json();
+            if (this._open) this.render();
+        } catch (e) {
+            this._fastRun = null;
         }
     },
 

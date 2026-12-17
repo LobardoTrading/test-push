@@ -249,7 +249,7 @@ def _run():
         entered = result.get('decision') == 'ENTER' and result.get('direction') == 'SHORT'
         positions = list(payload.get('positions') or [])
         if entered and not positions and result.get('price') and result.get('tp') and result.get('sl'):
-            leverage = min(20, int(payload.get('maxLeverage') or 10))
+            leverage = min(50, int(payload.get('maxLeverage') or 10))
             margin = 100.0
             opened = {
                 'id': f"{row['bot_id']}-{candle}",
@@ -258,7 +258,7 @@ def _run():
                 'entry': result['price'],
                 'tp': result['tp'],
                 'sl': result['sl'],
-                'liq': result['price'] * (1 + paper_engine.LIQ_MOVE),
+                'liq': result['price'] * (1 + max(0.0, 1 / leverage - 0.004)),
                 'leverage': leverage,
                 'margin': margin,
                 'size': margin * leverage,
@@ -290,7 +290,7 @@ def _run():
             'positions': positions,
             'server': True,
             'status': 'running',
-            'maxLeverage': min(20, int(payload.get('maxLeverage') or 10)),
+            'maxLeverage': min(50, int(payload.get('maxLeverage') or 10)),
         })
         _supabase(
             'POST',

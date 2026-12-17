@@ -307,7 +307,9 @@
 .plain-actions button, .lab-lev select, .plain-actions select { background: #16376b; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
 .plain-log ul, .plain-learn ul, .agent-notes { margin: 0; padding-left: 16px; font-size: 13px; }
 .agent-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-.agent-table th, .agent-table td { border-bottom: 1px solid var(--line); text-align: left; padding: 6px 4px; }
+.agent-table th, .agent-table td { border-bottom: 1px solid var(--line); text-align: left; padding: 6px 4px; vertical-align: top; }
+#fastShort { overflow-x: auto; }
+#smallAccount, #fastShort { scroll-margin-top: 72px; }
 .lab-bot-now { font-size: 12px; margin: 6px 0; }
 .lab-lev { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
 

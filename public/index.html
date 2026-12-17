@@ -162,12 +162,13 @@
                             </div>
                             <div class="input-group">
                                 <label>Apalancamiento</label>
-                                <select id="orderLeverage">
-                                    <option value="5">5x</option>
+                                <select id="orderLeverage" onchange="Trading.showLiqDistance(this.value)">
                                     <option value="10" selected>10x</option>
-                                    <option value="15">15x</option>
                                     <option value="20">20x</option>
+                                    <option value="30">30x</option>
+                                    <option value="50">50x</option>
                                 </select>
+                                <p class="lab-lev-note" id="orderLevNote">A 10x, un movimiento en contra de cerca de 9,6% liquida el margen aislado de esa operación.</p>
                             </div>
                         </div>
                         <div class="order-buttons">

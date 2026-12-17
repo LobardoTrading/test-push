@@ -42,14 +42,14 @@ const Trading = {
         const margin = c.marginMode === 'percent' ? balance * (c.marginPercent / 100) : Math.min(c.marginFixed, balance);
         const size = margin * c.leverage;
         const fee = size * (CONFIG.TRADING.FEE_RATE || 0.0004);
-        const liqPct = c.leverage > 0 ? (99.6 / c.leverage) : 0;
+        const liqPct = c.leverage > 0 ? Math.max(0, (1 / c.leverage - 0.004) * 100) : 0;
 
         container.innerHTML = `
             <div class="pcfg">
                 <div class="pcfg-row">
                     <div class="pcfg-group">
-                        <button class="pcfg-pill ${c.marginType === 'isolated' ? 'on' : ''}" onclick="Trading.setMarginType('isolated')">Isolated</button>
-                        <button class="pcfg-pill ${c.marginType === 'cross' ? 'on' : ''}" onclick="Trading.setMarginType('cross')">Cross</button>
+                        <button class="pcfg-pill ${c.marginType === 'isolated' ? 'on' : ''}" onclick="Trading.setMarginType('isolated')">Aislado</button>
+                        <button class="pcfg-pill ${c.marginType === 'cross' ? 'on' : ''}" onclick="Trading.setMarginType('cross')">Cruzado</button>
                     </div>
                     <div class="pcfg-sep"></div>
                     <div class="pcfg-group pcfg-lev">
@@ -72,18 +72,24 @@ const Trading = {
                     </div>
                     <div class="pcfg-sep"></div>
                     <div class="pcfg-group">
-                        <button class="pcfg-pill ${c.orderType === 'market' ? 'on' : ''}" onclick="Trading.setOrderType('market')">Mkt</button>
-                        <button class="pcfg-pill ${c.orderType === 'limit' ? 'on' : ''}" onclick="Trading.setOrderType('limit')">Lmt</button>
+                        <button class="pcfg-pill ${c.orderType === 'market' ? 'on' : ''}" onclick="Trading.setOrderType('market')">Mercado</button>
+                        <button class="pcfg-pill ${c.orderType === 'limit' ? 'on' : ''}" onclick="Trading.setOrderType('limit')">Límite</button>
                     </div>
                 </div>
                 <div class="pcfg-preview">
                     <span>Margen <b>${Utils.formatCurrency(margin)}</b></span>
-                    <span>Size <b>${Utils.formatCurrency(size)}</b></span>
-                    <span>Fee <b>${Utils.formatCurrency(fee)}</b></span>
-                    <span>Liq <b>~${liqPct.toFixed(1)}%</b></span>
+                    <span>Nocional <b>${Utils.formatCurrency(size)}</b></span>
+                    <span>Comisión <b>${Utils.formatCurrency(fee)}</b></span>
+                    <span>Liquidación <b>~${liqPct.toFixed(1).replace('.', ',')}%</b></span>
                 </div>
             </div>
         `;
+    },
+
+    showLiqDistance(val) {
+        const note = document.getElementById('orderLevNote');
+        if (!note || typeof Lab === 'undefined') return;
+        note.textContent = Lab.liqNote(val);
     },
 
     setLeverage(val) {
@@ -720,12 +726,10 @@ const Trading = {
             return;
         }
 
-        let liqPrice;
-        if (direction === 'LONG') {
-            liqPrice = price * (1 - 0.996 / leverage);
-        } else {
-            liqPrice = price * (1 + 0.996 / leverage);
-        }
+        const liqDist = Math.max(0, 1 / leverage - 0.004);
+        const liqPrice = direction === 'LONG'
+            ? price * (1 - liqDist)
+            : price * (1 + liqDist);
 
         const { tp, sl } = this.getEffectiveTpSl();
         const tpDistance = Math.abs(tp - price);

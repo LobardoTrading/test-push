@@ -277,7 +277,7 @@ const Positions = {
                     <span class="pos-detail-liq-icon">⚠</span>
                     <span class="pos-detail-liq-label">Liquidación:</span>
                     <span class="pos-detail-liq-value">$${Utils.formatPrice(pos.liq)}</span>
-                    <span class="pos-detail-liq-dist">(${data.liqDist.toFixed(1)}% away)</span>
+                    <span class="pos-detail-liq-dist">(a ${data.liqDist.toFixed(1).replace('.', ',')}%)</span>
                     ${data.liqDist < 5 ? '<span class="pos-detail-liq-alert">PELIGRO</span>' : ''}
                 </div>
             </div>

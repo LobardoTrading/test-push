@@ -589,10 +589,10 @@ const Lab = {
                 <p class="lab-bot-now">${bot.activity || bot.lastNote || 'Todavía no revisó.'}</p>
                 <label class="lab-lev">Tope de apalancamiento
                     <select onchange="Lab.setMaxLeverage('${bot.id}', this.value)">
-                        ${[5, 10, 15, 20].map(v => `<option value="${v}" ${(bot.maxLeverage || 10) == v ? 'selected' : ''}>${v}x</option>`).join('')}
+                        ${[10, 20, 30, 50].map(v => `<option value="${v}" ${(bot.maxLeverage || 10) == v ? 'selected' : ''}>${v}x</option>`).join('')}
                     </select>
                 </label>
-                <p class="lab-lev-note">10x es el inicio. Con 50x, un movimiento del 2% liquida.</p>
+                <p class="lab-lev-note">Margen aislado. A ${(bot.maxLeverage || 10)}x, un movimiento en contra de cerca de ${this._liqPct(bot.maxLeverage || 10)}% liquida solo ese margen.</p>
                 <div class="lab-bot-meta">
                     <span>Revisiones: ${bot.checksRun || 0}</span>
                     <span>${bot.lastCheck ? new Date(bot.lastCheck).toLocaleTimeString('es-AR', {hour:'2-digit',minute:'2-digit'}) : '--'}</span>
@@ -646,16 +646,21 @@ const Lab = {
                     <div class="setting-group">
                         <label class="setting-label">Capital inicial (USDT)</label>
                         <input type="number" id="labBotWallet" class="setting-input" value="100" min="10" max="100000" step="10">
+                        <div class="plain-actions" style="margin-top:8px">
+                            <button type="button" class="lab-btn" onclick="Lab.applySmallPreset(50)">Cuenta de 50</button>
+                            <button type="button" class="lab-btn" onclick="Lab.applySmallPreset(100)">Cuenta de 100</button>
+                        </div>
+                        <p class="lab-lev-note">Margen aislado: cada operación usa el 20% de la cuenta, con tope de 25 USDT. Una liquidación se lleva ese margen, no el resto.</p>
                     </div>
                     <div class="setting-group">
                         <label class="setting-label">Tope de apalancamiento</label>
-                        <select id="labBotLev" class="setting-input">
-                            <option value="5">5x</option>
+                        <select id="labBotLev" class="setting-input" onchange="document.getElementById('labLevNote').textContent = Lab.liqNote(this.value)">
                             <option value="10" selected>10x</option>
-                            <option value="15">15x</option>
                             <option value="20">20x</option>
+                            <option value="30">30x</option>
+                            <option value="50">50x</option>
                         </select>
-                        <p class="lab-lev-note">10x es el inicio. Con 50x, un movimiento del 2% liquida. El tope de esta pantalla es 20x.</p>
+                        <p class="lab-lev-note" id="labLevNote">A 10x, un movimiento en contra de cerca de 9,6% liquida solo el margen de esa operación. A 50x alcanza con cerca de 1,6%.</p>
                     </div>
                     <div class="setting-group">
                         <label class="setting-label">Modo</label>
@@ -687,6 +692,20 @@ const Lab = {
         });
     },
 
+    applySmallPreset(amount) {
+        const wallet = document.getElementById('labBotWallet');
+        const lev = document.getElementById('labBotLev');
+        const note = document.getElementById('labLevNote');
+        if (wallet) wallet.value = String(amount);
+        if (lev) lev.value = '20';
+        if (note) note.textContent = this.liqNote(20) + ' El tope queda en 20x. Podés subirlo, pero a 50x alcanza con cerca de 1,6% en contra.';
+        const modal = document.getElementById('labCreateModal');
+        if (!modal) return;
+        modal.querySelectorAll('.lab-temp-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.temp === 'aggressive');
+        });
+    },
+
     createBot() {
         const name = document.getElementById('labBotName')?.value.trim() || 'Bot sin nombre';
         const symbol = document.getElementById('labBotSymbol')?.value || 'BTC';
@@ -705,7 +724,9 @@ const Lab = {
             name, symbol, mode, temperature,
             initialWallet: wallet, initialBalance: wallet, currentBalance: wallet,
             status: 'idle', positions: [], trades: [], knowledge: [], learned: {},
-            maxLeverage: Math.min(20, parseInt(document.getElementById('labBotLev')?.value, 10) || 10),
+            maxLeverage: Math.min(50, parseInt(document.getElementById('labBotLev')?.value, 10) || 10),
+            isolatedMarginPct: 20,
+            marginCap: 25,
             decisions: [], lessons: [],
             stats: { trades: 0, wins: 0, losses: 0, totalPnl: 0 },
             checksRun: 0, lastCheck: null, createdAt: new Date().toISOString()
@@ -882,6 +903,15 @@ const Lab = {
         }
     },
 
+    _liqPct(lev) {
+        const n = Math.max(1, parseInt(lev, 10) || 10);
+        return Math.max(0, (1 / n - 0.004) * 100).toFixed(1).replace('.', ',');
+    },
+
+    liqNote(lev) {
+        return `A ${lev}x, un movimiento en contra de cerca de ${this._liqPct(lev)}% liquida solo el margen de esa operación.`;
+    },
+
     describeState(bot) {
         if ((bot.positions || []).length) return 'En una operación';
         if (bot.status === 'running') {
@@ -927,7 +957,7 @@ const Lab = {
     },
 
     setMaxLeverage(id, value) {
-        const n = Math.min(20, Math.max(1, parseInt(value, 10) || 10));
+        const n = Math.min(50, Math.max(1, parseInt(value, 10) || 10));
         this._updateBot(id, { maxLeverage: n });
         this.render();
         if (typeof LearnBoard !== 'undefined') LearnBoard.render();
@@ -1274,13 +1304,14 @@ const Lab = {
         }
 
         const sniperCfg = typeof Autonomy !== 'undefined' ? Autonomy.getSniperConfig() : null;
-        const cap = Math.min(20, Math.max(1, parseInt(bot.maxLeverage, 10) || 10));
+        const cap = Math.min(50, Math.max(1, parseInt(bot.maxLeverage, 10) || 10));
         const rawLev = sniperCfg ? sniperCfg.leverage : (result.leverage || cap);
         const leverage = Math.max(1, Math.min(cap, rawLev));
-        
-        // Dynamic position sizing — Sniper overrides RiskManager
+
         let margin;
-        if (sniperCfg) {
+        if (bot.isolatedMarginPct) {
+            margin = Math.min(bot.currentBalance * (bot.isolatedMarginPct / 100), bot.marginCap || 25);
+        } else if (sniperCfg) {
             margin = bot.currentBalance * (sniperCfg.marginPct / 100);
         } else if (typeof RiskManager !== 'undefined') {
             margin = RiskManager.calculateOptimalMargin(bot, temp.risk);
@@ -1289,11 +1320,10 @@ const Lab = {
         }
         if (margin <= 0 || margin > bot.currentBalance * 0.95) return;
 
-        const size = margin * leverage;
-        const fee = size * (CONFIG.TRADING?.FEE_RATE || 0.0004);
+        const liqDist = Math.max(0, 1 / leverage - 0.004);
         const liqPrice = direction === 'LONG'
-            ? price * (1 - 0.996 / leverage)
-            : price * (1 + 0.996 / leverage);
+            ? price * (1 - liqDist)
+            : price * (1 + liqDist);
 
         // === ATR-BASED TP/SL ===
         // 1. Get ATR from backend result (already calculated per interval)
@@ -1342,7 +1372,11 @@ const Lab = {
         // 5. Enforce minimum 2:1 R:R
         if (tpDist < slDist * 2) tpDist = slDist * 2;
 
-        // 6. Volatility gate: if SL > maxSlPct, too volatile for this mode — skip
+        if (bot.isolatedMarginPct) {
+            const room = price * Math.max(0, 1 / leverage - 0.004) * 0.75;
+            if (room > 0 && slDist > room) slDist = room;
+        }
+
         const slPct = (slDist / price) * 100;
         if (slPct > mults.maxSlPct) {
             console.log(`🧪 ${bot.name}: skip — volatilidad alta (SL ${slPct.toFixed(2)}% > max ${mults.maxSlPct}%)`);
@@ -1361,6 +1395,9 @@ const Lab = {
         // Capture market regime at entry
         const regime = (typeof Intelligence !== 'undefined' && Intelligence.getMarketScore())
             ? Intelligence.getMarketScore().regime : null;
+
+        const size = margin * leverage;
+        const fee = size * (CONFIG.TRADING?.FEE_RATE || 0.0004);
 
         const position = {
             id: 'bpos_' + Date.now().toString(36),
