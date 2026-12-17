@@ -308,6 +308,24 @@
 .plain-log ul, .plain-learn ul, .agent-notes { margin: 0; padding-left: 16px; font-size: 13px; }
 .agent-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .agent-table th, .agent-table td { border-bottom: 1px solid var(--line); text-align: left; padding: 6px 4px; vertical-align: top; }
+.scalp-overlay { position: fixed; inset: 0; z-index: 960; display: none; background: #0a1628; color: #e7eef8; overflow: auto; }
+.scalp-overlay.active { display: block; }
+.scalp-shell { max-width: 1600px; margin: 0 auto; padding: 20px 24px 40px; }
+.scalp-top { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; margin-bottom: 16px; }
+.scalp-top h2 { margin: 0; font-size: 22px; }
+.scalp-banner { margin: 4px 0 0; color: #d5e4f7; font-weight: 700; }
+.scalp-top-actions { display: flex; gap: 8px; align-items: center; }
+.scalp-status { font-size: 13px; padding: 6px 10px; border: 1px solid #16376b; border-radius: 8px; background: #102444; }
+.scalp-grid { display: grid; grid-template-columns: 320px 1fr 340px; gap: 16px; align-items: start; }
+.scalp-grid section { background: #102444; border: 1px solid #16376b; border-radius: 12px; padding: 14px; }
+.scalp-grid h3 { margin: 0 0 10px; font-size: 15px; }
+.scalp-grid label { display: block; font-size: 12px; margin: 8px 0; }
+.scalp-row { display: block; width: 100%; text-align: left; background: #0a1628; color: #e7eef8; border: 1px solid #16376b; border-radius: 8px; padding: 8px; margin-bottom: 8px; cursor: pointer; }
+.scalp-row.on { border-color: #8fb4e8; }
+.scalp-row span, .scalp-row em { display: block; font-size: 12px; font-style: normal; color: #d5e4f7; }
+.scalp-add { display: flex; gap: 8px; }
+.scalp-check { display: flex; gap: 8px; align-items: center; }
+#scalpLog p, #scalpPending p, #scalpPositions p, #scalpDetail p { margin: 0 0 6px; font-size: 13px; }
 #fastShort, #sniperWide, #regimeSniper { overflow-x: auto; }
 #smallAccount, #fastShort, #sniperWide, #regimeSniper { scroll-margin-top: 72px; }
 .lab-bot-now { font-size: 12px; margin: 6px 0; }

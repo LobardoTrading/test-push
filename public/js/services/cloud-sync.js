@@ -227,6 +227,13 @@ const CloudSync = {
                 if (n) map.set(n.id, n);
             });
         }
+        const scalps = this._read('tp_scalp_trades', []);
+        if (Array.isArray(scalps)) {
+            scalps.forEach(t => {
+                const n = this._normalizeTrade(t, null);
+                if (n) map.set(n.id, n);
+            });
+        }
         const bots = this._read('tp_lab_bots', []);
         if (Array.isArray(bots)) {
             bots.forEach(bot => {

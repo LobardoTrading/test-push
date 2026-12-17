@@ -38,6 +38,10 @@ const Header = {
                 <span class="account-type paper">Simulado</span>
                 <span class="account-type cloud-badge" id="cloudSyncBadge" title="Dónde está guardado el aprendizaje">LOCAL</span>
 
+                <button class="header-lab-btn" onclick="Scalper.open()" title="Scalping en vivo, simulado">
+                    Scalping
+                </button>
+
                 <button class="header-lab-btn" onclick="Dashboard.toggle()" title="Cómo vienen los bots">
                     Bots
                 </button>

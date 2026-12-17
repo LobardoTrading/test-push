@@ -164,6 +164,9 @@ def _trade_row(client_id, trade):
     if not BOT_RE.match(bot_id):
         bot_id = 'manual'
     pnl = trade.get('pnl')
+    origin = str(trade.get('origin') or 'paper')
+    if origin not in ('paper', 'backtest', 'server', 'scalper'):
+        origin = 'paper'
     return {
         'client_id': client_id,
         'id': tid,
@@ -171,6 +174,7 @@ def _trade_row(client_id, trade):
         'symbol': str(trade.get('symbol') or '')[:30] or None,
         'pnl': None if pnl is None else _num(pnl, 0.0),
         'closed_at': _ts(trade.get('closedAt') or trade.get('closed_at')),
+        'origin': origin,
         'payload': trade,
     }
 
