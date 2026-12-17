@@ -24,6 +24,7 @@ const LearnBoard = {
                 ${this._learn(selected)}
                 ${this._fast()}
                 ${this._sniper()}
+                ${this._regime()}
                 ${this._smallAccount()}
             </section>
         `;
@@ -31,6 +32,7 @@ const LearnBoard = {
         if (!this._trainingLoaded) this._loadTraining();
         if (!this._fastLoaded) this._loadFast();
         if (!this._sniperLoaded) this._loadSniper();
+        if (!this._regimeLoaded) this._loadRegime();
     },
 
     _row(bot) {
@@ -272,6 +274,79 @@ const LearnBoard = {
             <p class="plain-note">Cada celda es la expectativa sobre el margen y el factor de ganancia. La cuenta de 100 se marca fundida cuando el margen aislado no alcanza para seguir. Como máximo hay 4 cortos abiertos a la vez.</p>
             <p class="plain-note">${verdict}</p>
         </section>`;
+    },
+
+    _sizeCell(block, size) {
+        if (!block || block.skipped) return '—';
+        if (!block.trades) return 'sin operaciones';
+        const box = block.bySize && block.bySize[String(size)] && block.bySize[String(size)].account100;
+        if (!box) return `${block.trades} op · ${this._fmtPct(block.expectancyMargin)}`;
+        const ruin = box.ruined ? ' · fundida' : '';
+        return `${block.trades} op · ${this._fmtPct(block.expectancyMargin)} · factor ${Number(block.profitFactor).toFixed(2)} · cuenta ${this._fmtPct(box.netReturn)} · baja ${Math.round(box.maxDrawdown * 100)}%${ruin}`;
+    },
+
+    _monthLine(row) {
+        const names = { '06': 'jun', '07': 'jul', '08': 'ago', '09': 'sep', '10': 'oct', '11': 'nov' };
+        return (row.months || []).map(item => {
+            const tag = names[item.month.slice(5)] || item.month;
+            if (!item.trades) return `${tag} sin operaciones`;
+            return `${tag} ${this._fmtPct(item.expectancyMargin)} (${item.trades})`;
+        }).join(' · ');
+    },
+
+    _regime() {
+        const run = this._regimeRun;
+        if (!run) {
+            return '<section class="plain-learn" id="regimeSniper"><h3>Filtro de mercado en la mecha</h3><p>Todavía no está el resultado de esa prueba.</p></section>';
+        }
+        const diag = (run.diagnosis && run.diagnosis.sentence) || '';
+        const roles = { base: 'sin filtro', btc: 'filtro de BTC', breadth: 'filtro del mercado', exhaust: 'vela más estricta', elegido: 'filtro elegido' };
+        const rows = (run.variants || []).map(row => {
+            const line = (split, title) => {
+                const side = row.splits && row.splits[split] && row.splits[split].limit;
+                if (!side) return '';
+                return `<tr>
+                    <td>${row.name}<br><span class="plain-note">${roles[row.role] || row.role}. ${row.filter}</span></td>
+                    <td>${title}</td>
+                    <td>${this._sizeCell(side['10'], 5)}</td>
+                    <td>${this._sizeCell(side['10'], 10)}</td>
+                    <td>${this._sizeCell(side['20'], 5)}</td>
+                    <td>${this._sizeCell(side['20'], 10)}</td>
+                    <td>${this._sizeCell(side['20'], 20)}</td>
+                </tr>`;
+            };
+            return line('train', 'Entrenamiento') + line('validation', 'Validación') + line('test', 'Prueba sin tocar');
+        }).join('');
+        const months = (run.variants || []).filter(row => row.role === 'base' || row.role === 'elegido').map(row =>
+            `<li><b>${row.name}</b>, ${roles[row.role] || row.role}: ${this._monthLine(row)}. Meses a favor: ${row.positiveMonths} de 6.</li>`
+        ).join('');
+        const headline = run.installed
+            ? 'Hay una variante que pasa las tres partes. Sigue en simulado.'
+            : 'Ninguna variante se instaló. Tiene que ganar en el entrenamiento, en la validación y en la prueba, y ninguna lo hizo.';
+        return `<section class="plain-learn" id="regimeSniper">
+            <h3>Filtro de mercado en la mecha</h3>
+            <p>${diag}</p>
+            <p>${headline}</p>
+            <p class="plain-note">${run.rule || ''}</p>
+            <table class="agent-table">
+                <thead><tr><th>Idea</th><th>Tramo</th><th>10x · 5%</th><th>10x · 10%</th><th>20x · 5%</th><th>20x · 10%</th><th>20x · 20%</th></tr></thead>
+                <tbody>${rows}</tbody>
+            </table>
+            <ul>${months}</ul>
+            <p class="plain-note">Cada celda es la orden límite: operaciones, expectativa sobre el margen, factor, resultado de la cuenta de 100 y baja máxima. El 20% es el tamaño anterior, para comparar.</p>
+        </section>`;
+    },
+
+    async _loadRegime() {
+        this._regimeLoaded = true;
+        try {
+            const res = await fetch('/data/train-regime-sniper-20261217.json');
+            if (!res.ok) return;
+            this._regimeRun = await res.json();
+            if (this._open) this.render();
+        } catch (e) {
+            this._regimeRun = null;
+        }
     },
 
     async _loadSniper() {
