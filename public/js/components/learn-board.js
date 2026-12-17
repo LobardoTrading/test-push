@@ -23,12 +23,14 @@ const LearnBoard = {
                 ${selected ? this._log(selected) : ''}
                 ${this._learn(selected)}
                 ${this._fast()}
+                ${this._sniper()}
                 ${this._smallAccount()}
             </section>
         `;
         if (!this._serverLoaded) this._loadServer();
         if (!this._trainingLoaded) this._loadTraining();
         if (!this._fastLoaded) this._loadFast();
+        if (!this._sniperLoaded) this._loadSniper();
     },
 
     _row(bot) {
@@ -200,7 +202,7 @@ const LearnBoard = {
         };
         const verdict = run.verdict || '';
         const closest = verdict.includes('Lo más cercano')
-            ? 'Lo más cercano' + verdict.split('Lo más cercano')[1].split('Ninguna idea')[0].trim()
+            ? ('Lo más cercano' + verdict.split('Lo más cercano')[1].split('Ninguna idea')[0]).trim()
             : '';
         return `<section class="plain-learn" id="fastShort">
             <h3>Cortos rápidos, cuenta chica</h3>
@@ -214,6 +216,74 @@ const LearnBoard = {
             <p class="plain-note">5 minutos: ${span(five)}. 1 minuto: ${span(one)}. Cada celda es la parte no tocada: operaciones, expectativa sobre el margen y factor de ganancia.</p>
             <p class="plain-note">${verdict}</p>
         </section>`;
+    },
+
+    _sniperRows(run) {
+        const splits = [['train', 'Entrenamiento'], ['validation', 'Validación'], ['test', 'Prueba sin tocar']];
+        return (run.families || []).map(fam => {
+            if (fam.skipped) {
+                return `<tr><td>${fam.name}</td><td>${fam.interval || ''}</td><td colspan="5">${fam.skipped}</td></tr>`;
+            }
+            const line = (split, title, fee) => {
+                const side = fam[split] && fam[split][fee];
+                if (!side) return '';
+                const ref = side['20'] || {};
+                const fill = ref.fillRate == null ? '—' : `${Math.round(ref.fillRate * 100)}%`;
+                const cost = fee === 'limit' ? 'límite' : 'tomador';
+                return `<tr>
+                    <td>${fam.name}</td>
+                    <td>${fam.interval} · ${title} · ${cost}<br><span class="plain-note">llenado ${fill}</span></td>
+                    <td>${this._mini(side['10'])}</td>
+                    <td>${this._mini(side['20'])}</td>
+                    <td>${this._mini(side['30'])}</td>
+                    <td>${this._mini(side['50'])}</td>
+                </tr>`;
+            };
+            return splits.map(([split, title]) => line(split, title, 'limit')).join('')
+                + line('test', 'Prueba sin tocar', 'taker');
+        }).join('');
+    },
+
+    _sniper() {
+        const run = this._sniperRun;
+        if (!run) {
+            return '<section class="plain-learn" id="sniperWide"><h3>Puntería en subas extremas</h3><p>Todavía no está el resultado de esa prueba.</p></section>';
+        }
+        const u = run.universe || {};
+        const adopted = run.adopted || [];
+        const headline = run.installed && adopted.length
+            ? `Se puede usar en simulado: ${adopted.map(row => `${row.name} ${row.interval} a ${row.leverage}x`).join(', ')}. No se manda dinero real.`
+            : 'Ninguna idea se instaló. Tiene que ganar en el entrenamiento, en la validación y en la prueba, y ninguna lo hizo.';
+        const verdict = run.verdict || '';
+        const closest = verdict.includes('Lo más cercano')
+            ? ('Lo más cercano' + verdict.split('Lo más cercano')[1].split('Ningún')[0]).trim()
+            : '';
+        const miss = u.missingPct == null ? '—' : Number(u.missingPct).toFixed(2).replace('.', ',');
+        return `<section class="plain-learn" id="sniperWide">
+            <h3>Puntería en subas extremas</h3>
+            <p>${u.pairs || 0} monedas líquidas, de ${u.from || '—'} a ${u.to || '—'}. ${(u.bars || 0).toLocaleString('es-AR')} velas de 5 minutos, faltan ${miss}%. El funding cubre ${u.fundingCoveredPct == null ? '—' : Math.round(u.fundingCoveredPct)}% de las velas. La orden límite solo cuenta si el precio la atraviesa.</p>
+            <p>${headline}</p>
+            ${closest ? `<p>${closest}</p>` : ''}
+            <p class="plain-note">${run.rule || ''}</p>
+            <table class="agent-table">
+                <thead><tr><th>Idea</th><th>Tramo</th><th>10x</th><th>20x</th><th>30x</th><th>50x</th></tr></thead>
+                <tbody>${this._sniperRows(run)}</tbody>
+            </table>
+            <p class="plain-note">Cada celda es la expectativa sobre el margen y el factor de ganancia. La cuenta de 100 se marca fundida cuando el margen aislado no alcanza para seguir. Como máximo hay 4 cortos abiertos a la vez.</p>
+            <p class="plain-note">${verdict}</p>
+        </section>`;
+    },
+
+    async _loadSniper() {
+        this._sniperLoaded = true;
+        try {
+            const res = await fetch('/data/train-sniper-wide-20261217.json');
+            if (!res.ok) return;
+            this._sniperRun = await res.json();
+            if (this._open) this.render();
+        } catch (e) {
+            this._sniperRun = null;
+        }
     },
 
     _smallAccount() {

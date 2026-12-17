@@ -10,3 +10,4 @@ jobs:
       - run: python3 scripts/train_backtest.py --self-check
       - run: python3 -m pip install numpy
       - run: python3 scripts/train_fast_short.py --self-check
+      - run: python3 scripts/train_sniper_wide.py --self-check
