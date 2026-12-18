@@ -99,6 +99,28 @@ def test_four_open_slots_block_a_fifth():
     assert blocked['reason'] == 'Ya hay 4 operaciones abiertas'
 
 
+def test_worker_row_keeps_origin_inside_the_payload_only():
+    import scalper_worker as worker
+    trade = {
+        'symbol': 'BTCUSDT', 'closedAt': 1_000, 'pnl': 1.25,
+        'reason': 'objetivo', 'entry': 100, 'exit': 99.5,
+    }
+    row = worker.supabase_row(trade, 'scalp-vivo-paper')
+    assert 'origin' not in row
+    assert row['bot_id'] == 'scalp-vivo'
+    assert row['payload']['origin'] == 'scalper'
+    assert row['payload']['strategy'] == 'scalping_vivo'
+    urls = worker.stream_urls(['BTCUSDT', 'ETHUSDT'])
+    assert urls['public'].startswith('wss://fstream.binance.com/public/stream?streams=')
+    assert 'btcusdt@depth20@100ms' in urls['public']
+    assert 'ethusdt@depth20@100ms' in urls['public']
+    assert '@aggTrade' not in urls['public']
+    assert urls['market'].startswith('wss://fstream.binance.com/market/stream?streams=')
+    assert 'btcusdt@aggTrade' in urls['market']
+    assert 'ethusdt@markPrice@1s' in urls['market']
+    assert 'depth20' not in urls['market']
+
+
 def test_ask_heavy_book_and_sell_flow_can_short():
     book = eng.book_view([[100, 1], [99.9, 1]], [[100.01, 4], [100.02, 4]])
     view = eng.explain(book, 0.002, -5, -8, {

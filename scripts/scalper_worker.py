@@ -38,17 +38,35 @@ DEFAULTS = {
 }
 
 
+def stream_urls(symbols):
+    """Binance Futures splits the book from trades and the mark price."""
+    lows = [symbol.lower() for symbol in symbols]
+    depth = '/'.join(f'{symbol}@depth20@100ms' for symbol in lows)
+    market = '/'.join(
+        part for symbol in lows for part in (f'{symbol}@aggTrade', f'{symbol}@markPrice@1s')
+    )
+    return {
+        'public': 'wss://fstream.binance.com/public/stream?streams=' + depth,
+        'market': 'wss://fstream.binance.com/market/stream?streams=' + market,
+    }
+
+
 def _cfg(args):
     cfg = dict(DEFAULTS)
     cfg['marginFrac'] = args.margin
     cfg['leverage'] = args.leverage
     cfg['equity'] = args.equity
     cfg['stopPct'] = eng.clamp_stop(cfg['stopPct'], cfg['leverage'])
+    if getattr(args, 'symbols', None):
+        picked = [part.strip().upper() for part in args.symbols.split(',') if part.strip()]
+        if picked:
+            cfg['symbols'] = picked
     return cfg
 
 
-def _save(trade, client_id, dry_run):
-    row = {
+def supabase_row(trade, client_id):
+    """Upsert columns only. origin stays inside the payload."""
+    payload = {
         'id': f"scalp-{trade['symbol']}-{trade['closedAt']}",
         'botId': 'scalp-vivo',
         'symbol': trade['symbol'],
@@ -59,6 +77,19 @@ def _save(trade, client_id, dry_run):
         'paperOnly': True,
         **trade,
     }
+    return {
+        'client_id': client_id,
+        'id': payload['id'],
+        'bot_id': 'scalp-vivo',
+        'symbol': trade['symbol'],
+        'pnl': payload['pnl'],
+        'closed_at': payload['closedAt'],
+        'payload': payload,
+    }
+
+
+def _save(trade, client_id, dry_run):
+    row = supabase_row(trade, client_id)
     os.makedirs(os.path.dirname(LOG_PATH), exist_ok=True)
     with open(LOG_PATH, 'a', encoding='utf-8') as handle:
         handle.write(json.dumps(row) + '\n')
@@ -68,16 +99,7 @@ def _save(trade, client_id, dry_run):
     key = (os.environ.get('SUPABASE_SERVICE_ROLE_KEY') or '').strip()
     if not url or not key:
         return
-    body = json.dumps([{
-        'client_id': client_id,
-        'id': row['id'],
-        'bot_id': 'scalp-vivo',
-        'symbol': trade['symbol'],
-        'pnl': row['pnl'],
-        'closed_at': row['closedAt'],
-        'origin': 'scalper',
-        'payload': row,
-    }]).encode()
+    body = json.dumps([row]).encode()
     req = Request(
         url + '/rest/v1/paper_trades?on_conflict=client_id,id',
         data=body,
@@ -217,48 +239,60 @@ def run_fixture():
     print(json.dumps({'fixture': 'ok', 'pnl': round(book.closed[0]['pnl'], 6), 'equity': round(book.equity, 4)}))
 
 
-async def _live(args):
+def _handle_message(book, msg, args):
+    data = msg.get('data') or msg
+    event = data.get('e')
+    now_ms = int(time.time() * 1000)
+    symbol = data.get('s')
+    if event == 'aggTrade' and symbol:
+        book.on_agg(symbol, float(data['p']), float(data['q']), bool(data.get('m')), int(data.get('T') or now_ms), args.dry_run, args.client)
+    elif event == 'depthUpdate' or 'bids' in data or 'b' in data:
+        bids = data.get('bids') or data.get('b') or []
+        asks = data.get('asks') or data.get('a') or []
+        if symbol is None:
+            stream = msg.get('stream') or ''
+            symbol = stream.split('@')[0].upper()
+        if symbol and bids and asks:
+            book.on_depth(symbol, bids, asks)
+    elif event == 'markPriceUpdate' and symbol:
+        book.on_mark(symbol, float(data['p']), now_ms, args.dry_run, args.client)
+
+
+async def _socket(name, url, book, args, ready):
     import websockets
-    cfg = _cfg(args)
-    cfg['watchOnly'] = args.watch_only
-    book = Book(cfg)
-    streams = []
-    for sym in cfg['symbols']:
-        low = sym.lower()
-        streams.extend([f'{low}@aggTrade', f'{low}@depth20@100ms', f'{low}@markPrice@1s'])
-    url = 'wss://fstream.binance.com/stream?streams=' + '/'.join(streams)
     delay = 1
     while True:
         try:
             async with websockets.connect(url, ping_interval=20, ping_timeout=20) as ws:
                 delay = 1
-                print(json.dumps({'status': 'conectado', 'symbols': cfg['symbols'], 'dryRun': args.dry_run}), flush=True)
-                last_tick = 0
+                ready[name] = True
+                print(json.dumps({'status': 'conectado', 'canal': name, 'symbols': book.cfg['symbols']}), flush=True)
                 async for raw in ws:
-                    msg = json.loads(raw)
-                    data = msg.get('data') or msg
-                    event = data.get('e')
-                    now_ms = int(time.time() * 1000)
-                    symbol = data.get('s')
-                    if event == 'aggTrade' and symbol:
-                        book.on_agg(symbol, float(data['p']), float(data['q']), bool(data.get('m')), int(data.get('T') or now_ms), args.dry_run, args.client)
-                    elif event == 'depthUpdate' or 'bids' in data or 'b' in data:
-                        bids = data.get('bids') or data.get('b') or []
-                        asks = data.get('asks') or data.get('a') or []
-                        if symbol is None:
-                            stream = msg.get('stream') or ''
-                            symbol = stream.split('@')[0].upper()
-                        if symbol and bids and asks:
-                            book.on_depth(symbol, bids, asks)
-                    elif event == 'markPriceUpdate' and symbol:
-                        book.on_mark(symbol, float(data['p']), now_ms, args.dry_run, args.client)
-                    if now_ms - last_tick >= 1000:
-                        last_tick = now_ms
-                        book.tick(now_ms, args.dry_run, args.client)
+                    _handle_message(book, json.loads(raw), args)
         except Exception as exc:
-            print(json.dumps({'status': 'reconectando', 'detail': str(exc)[:160]}), flush=True)
+            ready[name] = False
+            print(json.dumps({'status': 'reconectando', 'canal': name, 'detail': str(exc)[:160]}), flush=True)
             await asyncio.sleep(delay)
             delay = min(delay * 2, 15)
+
+
+async def _clock(book, args):
+    while True:
+        book.tick(int(time.time() * 1000), args.dry_run, args.client)
+        await asyncio.sleep(1)
+
+
+async def _live(args):
+    cfg = _cfg(args)
+    cfg['watchOnly'] = args.watch_only
+    book = Book(cfg)
+    urls = stream_urls(cfg['symbols'])
+    ready = {'public': False, 'market': False}
+    await asyncio.gather(
+        _socket('public', urls['public'], book, args, ready),
+        _socket('market', urls['market'], book, args, ready),
+        _clock(book, args),
+    )
 
 
 def main():
@@ -270,6 +304,7 @@ def main():
     parser.add_argument('--margin', type=float, default=0.10)
     parser.add_argument('--leverage', type=int, default=20)
     parser.add_argument('--client', default=os.environ.get('SCALP_CLIENT_ID') or 'scalp-vivo-paper')
+    parser.add_argument('--symbols', default='', help='Comma-separated symbols, e.g. BTCUSDT,ETHUSDT')
     args = parser.parse_args()
     if args.test_fixture:
         run_fixture()

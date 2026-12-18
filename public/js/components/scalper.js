@@ -172,10 +172,11 @@ const Scalper = {
     _initial: 100,
     _status: 'apagado',
     _example: false,
-    _ws: null,
+    _sockets: { public: null, market: null },
+    _sockState: { public: 'off', market: 'off' },
+    _retries: { public: null, market: null },
+    _delays: { public: 1000, market: 1000 },
     _timer: null,
-    _retry: null,
-    _delay: 1000,
     _cfg: {
         marginFrac: 0.10,
         leverage: 20,
@@ -260,54 +261,88 @@ const Scalper = {
         if (typeof CloudSync !== 'undefined') CloudSync.markDirty('scalp');
     },
 
+    _streamUrls() {
+        const depth = this._symbols.map(sym => `${sym.toLowerCase()}@depth20@100ms`);
+        const market = this._symbols.flatMap(sym => {
+            const low = sym.toLowerCase();
+            return [`${low}@aggTrade`, `${low}@markPrice@1s`];
+        });
+        return {
+            public: `wss://fstream.binance.com/public/stream?streams=${depth.join('/')}`,
+            market: `wss://fstream.binance.com/market/stream?streams=${market.join('/')}`,
+        };
+    },
+
     _connect() {
         if (this._example) return;
         this._stopSocket();
-        const streams = this._symbols.flatMap(sym => {
-            const low = sym.toLowerCase();
-            return [`${low}@aggTrade`, `${low}@depth20@100ms`, `${low}@markPrice@1s`];
-        });
+        const urls = this._streamUrls();
+        this._openSocket('public', urls.public);
+        this._openSocket('market', urls.market);
+    },
+
+    _openSocket(kind, url) {
         let socket;
         try {
-            socket = new WebSocket(`wss://fstream.binance.com/stream?streams=${streams.join('/')}`);
+            socket = new WebSocket(url);
         } catch (e) {
-            this._status = 'sin-conexion';
-            this._paint();
+            this._sockState[kind] = 'off';
+            this._refreshStatus();
             return;
         }
-        this._ws = socket;
-        this._status = 'conectando';
-        this._paint();
+        this._sockets[kind] = socket;
+        this._sockState[kind] = 'conectando';
+        this._refreshStatus();
         socket.onopen = () => {
-            this._status = 'conectado';
-            this._delay = 1000;
-            this._paint();
+            if (this._sockets[kind] !== socket) return;
+            this._sockState[kind] = 'conectado';
+            this._delays[kind] = 1000;
+            this._refreshStatus();
         };
         socket.onmessage = (ev) => {
             try { this._onMessage(JSON.parse(ev.data)); }
             catch (e) { /* ignore a bad frame */ }
         };
         socket.onerror = () => {
-            this._status = 'sin-conexion';
+            if (this._sockets[kind] === socket) this._sockState[kind] = 'off';
         };
         socket.onclose = () => {
-            if (this._ws !== socket || this._example) return;
-            this._status = 'reconectando';
-            this._paint();
-            this._retry = setTimeout(() => this._connect(), this._delay);
-            this._delay = Math.min(this._delay * 2, 15000);
+            if (this._sockets[kind] !== socket || this._example) return;
+            this._sockState[kind] = 'reconectando';
+            this._refreshStatus();
+            this._retries[kind] = setTimeout(() => this._openSocket(kind, url), this._delays[kind]);
+            this._delays[kind] = Math.min(this._delays[kind] * 2, 15000);
         };
     },
 
-    _stopSocket() {
-        if (this._retry) clearTimeout(this._retry);
-        this._retry = null;
-        if (this._ws) {
-            const socket = this._ws;
-            this._ws = null;
-            socket.onclose = null;
-            try { socket.close(); } catch (e) { /* already closed */ }
+    _refreshStatus() {
+        if (this._example) {
+            this._status = 'ejemplo';
+        } else {
+            const book = this._sockState.public;
+            const flow = this._sockState.market;
+            if (book === 'conectado' && flow === 'conectado') this._status = 'conectado';
+            else if (book === 'conectado') this._status = 'solo-libro';
+            else if (flow === 'conectado') this._status = 'solo-operaciones';
+            else if (book === 'reconectando' || flow === 'reconectando') this._status = 'reconectando';
+            else if (book === 'off' && flow === 'off') this._status = 'sin-conexion';
+            else this._status = 'conectando';
         }
+        this._paint();
+    },
+
+    _stopSocket() {
+        ['public', 'market'].forEach(kind => {
+            if (this._retries[kind]) clearTimeout(this._retries[kind]);
+            this._retries[kind] = null;
+            const socket = this._sockets[kind];
+            this._sockets[kind] = null;
+            this._sockState[kind] = 'off';
+            if (socket) {
+                socket.onclose = null;
+                try { socket.close(); } catch (e) { /* already closed */ }
+            }
+        });
     },
 
     _onMessage(msg) {
@@ -640,6 +675,8 @@ const Scalper = {
         if (!status) return;
         const labels = {
             conectado: 'Conectado a Binance',
+            'solo-libro': 'Libro conectado, faltan las operaciones',
+            'solo-operaciones': 'Operaciones conectadas, falta el libro',
             conectando: 'Conectando',
             reconectando: 'Reconectando',
             'sin-conexion': 'Sin conexión a Binance',
