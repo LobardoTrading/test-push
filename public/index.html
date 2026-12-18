@@ -10,8 +10,6 @@
 
     <title>TheRealShortShady · Terminal</title>
 
-    <link rel="preconnect" href="https://fapi.binance.com">
-    <link rel="preconnect" href="https://api.binance.com">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -27,16 +25,26 @@
     <link rel="stylesheet" href="css/fixes-v43.css">
     <link rel="stylesheet" href="css/platform-v6.css">
     <link rel="stylesheet" href="css/layout-v7.css">
+    <link rel="stylesheet" href="css/terminal.css">
 </head>
 <body>
 
     <div class="ambient-bg"></div>
     <div class="noise-overlay"></div>
+    <div id="marketError" class="market-error" hidden>
+        <span id="marketErrorText">No pude leer el mercado.</span>
+        <button type="button" id="marketRetry">Reintentar</button>
+    </div>
+    <div class="onboarding" id="onboarding">
+        <p>Es simulado. No se envían órdenes. El lado por defecto es short. Analizar usa la última vela cerrada y se mantiene hasta que cierre la siguiente.</p>
+        <button type="button" id="onboardingDismiss">Entendido</button>
+    </div>
 
     <!-- ═══════════════════════════════════════════════════════════
          HEADER — Navigation & Account
          ═══════════════════════════════════════════════════════════ -->
     <header class="header" id="header"></header>
+    <div id="toastSlot" class="toast-slot" aria-live="polite"></div>
 
     <!-- ═══════════════════════════════════════════════════════════
          MAIN TRADING INTERFACE
@@ -46,14 +54,14 @@
         <!-- LEFT SIDEBAR: Markets & Scanner -->
         <aside class="sidebar sidebar-left">
             <div class="sidebar-tabs">
-                <button class="sidebar-tab active" data-tab="markets">Markets</button>
-                <button class="sidebar-tab" data-tab="scanner">Scanner</button>
+                <button class="sidebar-tab active" data-tab="markets">Mercados</button>
+                <button class="sidebar-tab" data-tab="scanner">Escáner</button>
             </div>
 
             <!-- Markets Tab -->
             <div class="sidebar-content active" id="sidebar-markets">
                 <div class="market-search">
-                    <input type="text" id="marketSearch" placeholder="Buscar par..." class="search-input">
+                    <input type="text" id="marketSearch" placeholder="Buscar par, ej. ETH" class="search-input">
                 </div>
                 <div class="watchlist" id="watchlist"></div>
             </div>
@@ -88,7 +96,7 @@
             <div class="trading-header">
                 <div class="symbol-info-compact">
                     <span class="symbol-name" id="symbolName">BTCUSDT</span>
-                    <span class="symbol-price" id="currentPrice">$0.00</span>
+                    <span class="symbol-price" id="currentPrice">—</span>
                     <span class="symbol-change" id="priceChange">0.00%</span>
                 </div>
                 <div class="trading-controls">
@@ -124,7 +132,7 @@
                 <div class="indicator-item"><span class="indicator-label">EMA21</span><span class="indicator-value" id="indEMA21">--</span></div>
                 <div class="indicator-item"><span class="indicator-label">MACD</span><span class="indicator-value" id="indMACD">--</span></div>
                 <div class="indicator-item"><span class="indicator-label">Vol</span><span class="indicator-value" id="indVolRatio">--</span></div>
-                <div class="indicator-item"><span class="indicator-label">Trend</span><span class="indicator-value" id="indTrend">--</span></div>
+                <div class="indicator-item"><span class="indicator-label">Tendencia</span><span class="indicator-value" id="indTrend">--</span></div>
             </div>
 
             <!-- Trading Panel (Binance Futures Style) -->
@@ -135,7 +143,12 @@
                         <button class="btn btn-analyze" id="btnAnalyze">
                             <span>⚡</span> Analizar
                         </button>
-                        <div class="analysis-result" id="analysisResult"></div>
+                        <div class="analysis-result" id="analysisResult">Sin señal todavía</div>
+                        <div class="side-toggle" id="sideToggle">
+                            <button type="button" class="side-btn active" data-side="SHORT" onclick="Trading.setSide('SHORT')">Corto</button>
+                            <button type="button" class="side-btn" data-side="LONG" onclick="Trading.setSide('LONG')">Largo</button>
+                        </div>
+                        <p class="signal-stamp" id="signalStamp">La señal sale de la última vela cerrada.</p>
                     </div>
                 </div>
                 <div class="trading-panel-center">
@@ -148,30 +161,28 @@
                                 <span class="input-suffix">USDT</span>
                             </div>
                             <div class="input-group">
-                                <label>Leverage</label>
-                                <select id="orderLeverage">
-                                    <option value="5">5x</option>
-                                    <option value="10">10x</option>
-                                    <option value="20" selected>20x</option>
+                                <label>Apalancamiento</label>
+                                <select id="orderLeverage" onchange="Trading.showLiqDistance(this.value)">
+                                    <option value="10" selected>10x</option>
+                                    <option value="20">20x</option>
+                                    <option value="30">30x</option>
                                     <option value="50">50x</option>
-                                    <option value="75">75x</option>
-                                    <option value="100">100x</option>
-                                    <option value="125">125x</option>
                                 </select>
+                                <p class="lab-lev-note" id="orderLevNote">A 10x, un movimiento en contra de cerca de 9,6% liquida el margen aislado de esa operación.</p>
                             </div>
                         </div>
                         <div class="order-buttons">
                             <button class="btn btn-long" id="btnLong" disabled>
-                                <span>▲</span> LONG
+                                <span>▲</span> Largo
                             </button>
                             <button class="btn btn-short" id="btnShort" disabled>
-                                <span>▼</span> SHORT
+                                <span>▼</span> Corto
                             </button>
                         </div>
                         <div class="order-info">
-                            <span>TP: <b id="orderTP">--</b></span>
-                            <span>SL: <b id="orderSL">--</b></span>
-                            <span>R:R: <b id="orderRR">--</b></span>
+                            <span>Objetivo: <b id="orderTP">--</b></span>
+                            <span>Tope: <b id="orderSL">--</b></span>
+                            <span>Relación: <b id="orderRR">--</b></span>
                         </div>
                     </div>
                 </div>
@@ -179,15 +190,15 @@
                     <!-- Quick Stats -->
                     <div class="quick-stats-mini">
                         <div class="stat-item">
-                            <span class="stat-label">Win Rate</span>
+                            <span class="stat-label">Aciertos</span>
                             <span class="stat-value" id="statWinRate">--%</span>
                         </div>
                         <div class="stat-item">
-                            <span class="stat-label">Trades</span>
+                            <span class="stat-label">Operaciones</span>
                             <span class="stat-value" id="statTrades">0</span>
                         </div>
                         <div class="stat-item">
-                            <span class="stat-label">P&L</span>
+                            <span class="stat-label">Resultado</span>
                             <span class="stat-value" id="statPnL">$0</span>
                         </div>
                     </div>
@@ -200,11 +211,19 @@
             <div class="sidebar-tabs">
                 <button class="sidebar-tab active" data-tab="analysis">Análisis</button>
                 <button class="sidebar-tab" data-tab="positions">Posiciones</button>
-                <button class="sidebar-tab" data-tab="activity">Activity</button>
+                <button class="sidebar-tab" data-tab="activity">Actividad</button>
             </div>
 
             <!-- Analysis Tab -->
             <div class="sidebar-content active" id="sidebar-analysis">
+                <section class="coin-panel" id="coinPanel"></section>
+                <section class="backtest-card" id="backtestMount">
+                    <div class="backtest-head">
+                        <h3>Resultado del short en el pasado</h3>
+                        <button type="button" class="btn btn-sm" id="btnBacktest">Medir el short</button>
+                    </div>
+                    <div id="backtestResult"></div>
+                </section>
                 <div id="masterbotsLivePanel" class="masterbots-panel"></div>
                 <div class="analysis-container" id="analysisPanel"></div>
             </div>
@@ -220,11 +239,11 @@
             <!-- Activity Tab -->
             <div class="sidebar-content" id="sidebar-activity">
                 <div class="activity-section">
-                    <div class="activity-header">Trade Log</div>
+                    <div class="activity-header">Operaciones</div>
                     <div class="tradelog-container" id="tradeLog"></div>
                 </div>
                 <div class="activity-section">
-                    <div class="activity-header">Events</div>
+                    <div class="activity-header">Qué pasó</div>
                     <div class="ef-container-inline" id="eventFeedInline"></div>
                 </div>
             </div>
@@ -238,15 +257,15 @@
     <nav class="mobile-nav" id="mobileNav" style="display: none;">
         <button class="mobile-nav-btn" data-panel="markets" onclick="MobileNav.toggle('left')">
             <span class="mobile-nav-btn-icon">📊</span>
-            <span>Markets</span>
+            <span>Mercados</span>
         </button>
         <button class="mobile-nav-btn active" data-panel="chart" onclick="MobileNav.showChart()">
             <span class="mobile-nav-btn-icon">📈</span>
-            <span>Chart</span>
+            <span>Gráfico</span>
         </button>
         <button class="mobile-nav-btn" data-panel="positions" onclick="MobileNav.toggle('right')">
             <span class="mobile-nav-btn-icon">💼</span>
-            <span>Positions</span>
+            <span>Posiciones</span>
         </button>
         <button class="mobile-nav-btn" data-panel="lab" onclick="Lab.open()">
             <span class="mobile-nav-btn-icon">🧪</span>
@@ -263,7 +282,7 @@
     <div class="dashboard-overlay" id="dashboardOverlay">
         <div class="dash-container">
             <div class="dash-header">
-                <div class="dash-title">Performance Cockpit</div>
+                <div class="dash-title">Cómo vienen los bots</div>
                 <button class="dash-close" onclick="Dashboard.close()">✕</button>
             </div>
             <div class="dash-body" id="dashboardContent"></div>
@@ -276,7 +295,7 @@
     <div class="lab-overlay" id="labOverlay">
         <div class="lab-container">
             <div class="lab-header">
-                <div class="lab-title">🧪 LAB — Trading Laboratory</div>
+                <div class="lab-title">Bots de paper</div>
                 <button class="lab-close" onclick="Lab.close()">✕</button>
             </div>
 
@@ -284,9 +303,9 @@
                 <!-- Autonomy Control Panel -->
                 <div class="lab-section lab-autonomy">
                     <div class="lab-section-header">
-                        <span>🎛️ Autonomy Controller</span>
+                        <span>Control automático</span>
                         <div class="autonomy-master-switch">
-                            <span class="autonomy-status" id="autonomyStatus">OFF</span>
+                            <span class="autonomy-status" id="autonomyStatus">Inactivo</span>
                             <button class="btn-autonomy" id="btnAutonomyToggle" onclick="Lab.toggleAutonomy()">
                                 Iniciar
                             </button>
@@ -303,22 +322,23 @@
                                 </select>
                             </div>
                             <div class="config-row">
-                                <label>Max Bots Activos</label>
+                                <label>Máximo de bots</label>
                                 <input type="number" id="autonomyMaxBots" value="5" min="1" max="20">
                             </div>
                             <div class="config-row">
-                                <label>Auto-crear Bots</label>
+                                <label>Crear bots solo</label>
                                 <input type="checkbox" id="autonomyAutoCreate" checked>
                             </div>
                         </div>
                         <div class="autonomy-stats" id="autonomyStatsPanel"></div>
+                        <p class="lab-loop-note">Los bots analizan solo con esta pestaña abierta. Al cerrarla se pausan y, al volver, retoman con el aprendizaje guardado.</p>
                     </div>
                 </div>
 
                 <!-- Active Bots -->
                 <div class="lab-section lab-bots">
                     <div class="lab-section-header">
-                        <span>🤖 Bots Activos</span>
+                        <span>Bots</span>
                         <button class="btn btn-sm" onclick="Lab.showCreateModal()">+ Nuevo</button>
                     </div>
                     <div class="lab-section-content">
@@ -330,7 +350,7 @@
                 <!-- MasterBots -->
                 <div class="lab-section lab-masters">
                     <div class="lab-section-header">
-                        <span>🏆 MasterBots</span>
+                        <span>Bots maestros</span>
                         <span class="masters-count" id="mastersCount">0</span>
                     </div>
                     <div class="lab-section-content">
@@ -341,7 +361,7 @@
                 <!-- Learning & Data -->
                 <div class="lab-section lab-learning">
                     <div class="lab-section-header">
-                        <span>📊 Learning & Data</span>
+                        <span>Qué aprendieron</span>
                     </div>
                     <div class="lab-section-content">
                         <div class="learning-stats-full" id="labLearningStats"></div>
@@ -357,19 +377,19 @@
     <div class="modal-overlay" id="settingsModal">
         <div class="modal">
             <div class="modal-header">
-                <h3>⚙ Configuración</h3>
+                <h3>Ajustes</h3>
                 <button class="modal-close" onclick="SettingsModal.close()">✕</button>
             </div>
             <div class="modal-body">
                 <!-- Trading Settings -->
                 <div class="settings-section">
-                    <div class="settings-section-title">Trading</div>
+                    <div class="settings-section-title">Operar</div>
                     <div class="setting-group">
-                        <label class="setting-label">Wallet (USDT)</label>
+                        <label class="setting-label">Capital (USDT)</label>
                         <input type="number" id="settingWalletSize" class="setting-input" min="100" max="10000000" step="100" value="10000">
                     </div>
                     <div class="setting-group">
-                        <label class="setting-label">Max Posiciones</label>
+                        <label class="setting-label">Máximo de posiciones</label>
                         <select id="settingMaxPositions" class="setting-input">
                             <option value="1">1</option>
                             <option value="3" selected>3</option>
@@ -378,7 +398,7 @@
                         </select>
                     </div>
                     <div class="setting-group">
-                        <label class="setting-label">Refresh Rate</label>
+                        <label class="setting-label">Actualización</label>
                         <select id="settingRefreshRate" class="setting-input">
                             <option value="1s">1s</option>
                             <option value="5s" selected>5s</option>
@@ -390,28 +410,28 @@
 
                 <!-- Risk Manager Settings -->
                 <div class="settings-section">
-                    <div class="settings-section-title">Risk Manager</div>
+                    <div class="settings-section-title">Riesgo</div>
                     <div class="setting-group">
-                        <label class="setting-label">Max Daily Loss (%)</label>
+                        <label class="setting-label">Pérdida diaria máxima (%)</label>
                         <input type="number" id="settingMaxDailyLoss" class="setting-input" min="1" max="50" value="5">
                     </div>
                     <div class="setting-group">
-                        <label class="setting-label">Max Drawdown (%)</label>
+                        <label class="setting-label">Caída máxima (%)</label>
                         <input type="number" id="settingMaxDrawdown" class="setting-input" min="5" max="50" value="15">
                     </div>
                     <div class="setting-group">
-                        <label class="setting-label">Max Consecutive Losses</label>
+                        <label class="setting-label">Pérdidas seguidas</label>
                         <input type="number" id="settingMaxConsecLosses" class="setting-input" min="2" max="20" value="5">
                     </div>
                     <div class="setting-group">
-                        <label class="setting-label">Cooldown (min)</label>
+                        <label class="setting-label">Pausa (min)</label>
                         <input type="number" id="settingCooldown" class="setting-input" min="5" max="120" value="30">
                     </div>
                 </div>
 
                 <div class="setting-actions">
                     <button class="btn btn-analyze" onclick="SettingsModal.apply()">Guardar</button>
-                    <button class="btn btn-secondary" onclick="SettingsModal.resetWallet()">Reset Wallet</button>
+                    <button class="btn btn-secondary" onclick="SettingsModal.resetWallet()">Reiniciar capital</button>
                 </div>
             </div>
         </div>
@@ -424,6 +444,7 @@
     <script src="js/utils/formatters.js"></script>
     <script src="js/db.js"></script>
     <script src="js/state.js"></script>
+    <script src="js/services/cloud-sync.js"></script>
     <script src="js/utils/indicators.js"></script>
     <script src="js/api.js"></script>
     <script src="js/components/client-analyzer.js"></script>
@@ -455,7 +476,11 @@
     <script src="js/components/learning-stats.js"></script>
     <script src="js/components/quick-performance.js"></script>
     <script src="js/components/scanner.js"></script>
+    <script src="js/components/learn-board.js"></script>
+    <script src="js/components/coin-panel.js"></script>
+    <script src="js/components/scalper.js"></script>
     <script src="js/components/dashboard.js"></script>
+    <script src="js/components/backtest-panel.js"></script>
     <script src="js/components/mobile-nav.js"></script>
     <script src="js/app.js"></script>
 </body>

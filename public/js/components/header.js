@@ -20,8 +20,8 @@ const Header = {
 
         header.innerHTML = `
             <div class="logo">
-                ⚡ TheRealShortShady
-                <span class="logo-version">v${CONFIG.VERSION}</span>
+                ShortShady
+                <span class="logo-version">paper</span>
             </div>
 
             <div class="modes" id="modeButtons">
@@ -35,28 +35,33 @@ const Header = {
             </div>
 
             <div class="header-right">
-                <span class="account-type paper">PAPER</span>
+                <span class="account-type paper">Simulado</span>
+                <span class="account-type cloud-badge" id="cloudSyncBadge" title="Dónde está guardado el aprendizaje">LOCAL</span>
 
-          <button class="header-lab-btn" onclick="Dashboard.toggle()" title="Cockpit (D)">
-                    📊
+                <button class="header-lab-btn" onclick="Scalper.open()" title="Scalping en vivo, simulado">
+                    Scalping
                 </button>
 
-                <button class="header-lab-btn" onclick="Lab.open()" title="LAB — Bots Autónomos">
-                    🧪 <span class="lab-btn-count" id="labBtnCount"></span>
+                <button class="header-lab-btn" onclick="Dashboard.toggle()" title="Cómo vienen los bots">
+                    Bots
+                </button>
+
+                <button class="header-lab-btn" onclick="Lab.open()" title="Crear y prender bots">
+                    Lab <span class="lab-btn-count" id="labBtnCount"></span>
                 </button>
 
                 <div class="balance-box">
-                    <div class="balance-label">Balance</div>
+                    <div class="balance-label">Capital</div>
                     <div class="balance-value" id="balanceDisplay">
                         ${Utils.formatCurrency(State.balance)}
                     </div>
                     <div class="balance-sub" id="equityDisplay">
-                        Equity: ${Utils.formatCurrency(State.getEquity())}
+                        Patrimonio: ${Utils.formatCurrency(State.getEquity())}
                     </div>
                 </div>
 
                 <div class="balance-box" id="pnlBox" style="display:${State.positions.length > 0 ? 'block' : 'none'};">
-                    <div class="balance-label">PnL Abierto</div>
+                    <div class="balance-label">Resultado abierto</div>
                     <div class="balance-value" id="openPnlDisplay" style="font-size:14px;">
                         ${Utils.formatPnL(State.getOpenPnL())}
                     </div>
@@ -131,7 +136,7 @@ const Header = {
         const pnlEl = document.getElementById('openPnlDisplay');
         const equity = State.getEquity();
         const openPnl = State.getOpenPnL();
-        if (equityEl) equityEl.textContent = `Equity: ${Utils.formatCurrency(equity)}`;
+        if (equityEl) equityEl.textContent = `Patrimonio: ${Utils.formatCurrency(equity)}`;
         if (pnlEl) {
             pnlEl.textContent = Utils.formatPnL(openPnl);
             pnlEl.style.color = openPnl >= 0 ? 'var(--green)' : 'var(--red)';

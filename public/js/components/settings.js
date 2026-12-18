@@ -56,7 +56,7 @@ const SettingsModal = {
             const newBalance = parseFloat(walletInput.value);
             if (!isNaN(newBalance) && newBalance >= 100) {
                 State.setBalance(newBalance);
-                Utils.showNotification(`Wallet: $${Utils.formatNumber(newBalance)}`, 'success', 3000);
+                Utils.showNotification(`Capital: $${Utils.formatNumber(newBalance)}`, 'success', 3000);
             }
         }
 
@@ -76,7 +76,7 @@ const SettingsModal = {
             if (option) {
                 State._store(CONFIG.STORAGE.REFRESH, selected);
                 DataService.setRefreshRate(option.prices, option.candles);
-                Utils.showNotification(`Refresh: ${selected}`, 'info', 2000);
+                Utils.showNotification(`Actualización: ${selected}`, 'info', 2000);
             }
         }
 
@@ -102,7 +102,7 @@ const SettingsModal = {
     },
 
     resetWallet() {
-        if (!confirm('¿Resetear wallet a $10,000 y cerrar todas las posiciones?')) return;
+        if (!confirm('¿Reiniciar el capital a $10.000 y cerrar todas las posiciones?')) return;
 
         State.positions = [];
         State.analysis = null;
@@ -113,7 +113,7 @@ const SettingsModal = {
         const walletInput = document.getElementById('settingWalletSize');
         if (walletInput) walletInput.value = CONFIG.TRADING.DEFAULT_BALANCE;
 
-        Utils.showNotification('Wallet reseteada a $10,000', 'success');
+        Utils.showNotification('Capital reiniciado a $10.000', 'success');
         this.close();
 
         if (typeof Positions !== 'undefined') Positions.render();
@@ -122,9 +122,10 @@ const SettingsModal = {
     },
 
     clearHistory() {
-        if (!confirm('¿Borrar todo el historial de trades?')) return;
+        if (!confirm('¿Borrar todo el historial de operaciones?')) return;
         try {
             localStorage.removeItem(CONFIG.STORAGE.HISTORY || 'tp_history');
+            if (typeof CloudSync !== 'undefined') CloudSync.purgeTrades();
             Utils.showNotification('Historial borrado', 'success');
             if (typeof TradeLog !== 'undefined') TradeLog.render();
         } catch (e) {

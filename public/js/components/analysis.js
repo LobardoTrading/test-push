@@ -172,7 +172,7 @@ const Analysis = {
             <!-- Decision Box -->
             <div class="decision-box ${decisionClass}">
                 <div class="decision-direction ${directionClass}">
-                    ${data.direction === 'LONG' ? '▲' : '▼'} ${data.direction}
+                    ${data.direction === 'LONG' ? '▲ Largo' : '▼ Corto'}
                 </div>
                 <div class="decision-text">
                     ${data.decision === 'ENTER' ? 'ENTRAR' :
@@ -200,7 +200,7 @@ const Analysis = {
                 <span class="detail-value" style="color:var(--gold)">${estTime.duration}</span>
             </div>
             <div class="detail-row" style="border-left:2px solid var(--gold);">
-                <span class="detail-label">Cierre estimado (BsAs)</span>
+                <span class="detail-label">Cierre estimado</span>
                 <span class="detail-value" style="color:var(--gold)">${estTime.closeAt}</span>
             </div>
 
@@ -210,19 +210,19 @@ const Analysis = {
                 <span class="detail-value">$${Utils.formatPrice(data.price)}</span>
             </div>
             <div class="detail-row">
-                <span class="detail-label">Take Profit</span>
+                <span class="detail-label">Objetivo</span>
                 <span class="detail-value text-green">$${Utils.formatPrice(data.tp)} <small>(${tpDist}%)</small></span>
             </div>
             <div class="detail-row">
-                <span class="detail-label">Stop Loss</span>
+                <span class="detail-label">Tope</span>
                 <span class="detail-value text-red">$${Utils.formatPrice(data.sl)} <small>(${slDist}%)</small></span>
             </div>
             <div class="detail-row">
-                <span class="detail-label">Leverage</span>
+                <span class="detail-label">Apalancamiento</span>
                 <span class="detail-value">${data.leverage}x</span>
             </div>
             <div class="detail-row">
-                <span class="detail-label">R:R Ratio</span>
+                <span class="detail-label">Relación</span>
                 <span class="detail-value" style="color:${parseFloat(rrRatio) >= 1.5 ? 'var(--green)' :
                     parseFloat(rrRatio) >= 1 ? 'var(--yellow)' : 'var(--red)'}">
                     ${rrRatio}:1
@@ -269,10 +269,13 @@ const Analysis = {
         const closeDate = new Date(Date.now() + mid * 60000);
         let closeAt;
         try {
-            closeAt = closeDate.toLocaleString('es-AR', {
+            const parts = new Intl.DateTimeFormat('en-GB', {
                 timeZone: 'America/Argentina/Buenos_Aires',
-                weekday: 'short', hour: '2-digit', minute: '2-digit'
-            });
+                day: '2-digit', month: '2-digit',
+                hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+            }).formatToParts(closeDate);
+            const pick = (t) => parts.find(p => p.type === t)?.value || '';
+            closeAt = `${pick('day')}/${pick('month')} ${pick('hour')}:${pick('minute')}`;
         } catch (e) {
             closeAt = closeDate.toLocaleString('es-AR');
         }
@@ -311,21 +314,21 @@ const Analysis = {
         return `
             <div class="bots-title" style="margin-top:12px;">Estadísticas</div>
             <div class="detail-row">
-                <span class="detail-label">Trades</span>
-                <span class="detail-value">${stats.trades} (${stats.wins}W / ${stats.losses}L)</span>
+                <span class="detail-label">Operaciones</span>
+                <span class="detail-value">${stats.trades} (${stats.wins} a favor, ${stats.losses} en contra)</span>
             </div>
             <div class="detail-row">
-                <span class="detail-label">Win Rate</span>
+                <span class="detail-label">Aciertos</span>
                 <span class="detail-value" style="color:${winRateColor}">${stats.winRate}%</span>
             </div>
             <div class="detail-row">
-                <span class="detail-label">PnL Total</span>
+                <span class="detail-label">Resultado</span>
                 <span class="detail-value" style="color:${stats.totalPnl >= 0 ? 'var(--green)' : 'var(--red)'}">
                     ${Utils.formatPnL(stats.totalPnl)}
                 </span>
             </div>
             <div class="detail-row">
-                <span class="detail-label">Profit Factor</span>
+                <span class="detail-label">Factor</span>
                 <span class="detail-value">${stats.profitFactor}</span>
             </div>
         `;
@@ -345,7 +348,7 @@ const Analysis = {
             const nearestSupport = liqData.supports[0];
             const slDist = Math.abs(tradeData.sl - nearestSupport) / nearestSupport * 100;
             if (slDist < 0.5 && tradeData.direction === 'LONG') {
-                slWarning = '<span style="color:var(--green)">SL cerca de soporte</span>';
+                slWarning = '<span style="color:var(--green)">Tope cerca del soporte</span>';
             }
         }
 
@@ -353,18 +356,18 @@ const Analysis = {
             const nearestRes = liqData.resistances[0];
             const tpDist = Math.abs(tradeData.tp - nearestRes) / nearestRes * 100;
             if (tpDist < 1 && tradeData.direction === 'LONG') {
-                tpNote = '<span style="color:var(--yellow)">TP cerca de resistencia</span>';
+                tpNote = '<span style="color:var(--yellow)">Objetivo cerca de la resistencia</span>';
             }
         }
 
         return `
-            <div class="bots-title" style="margin-top:12px;">🔥 Liquidity Analysis</div>
+            <div class="bots-title" style="margin-top:12px;">Liquidez</div>
             <div class="detail-row">
-                <span class="detail-label">Order Flow</span>
-                <span class="detail-value" style="color:${imbalanceColor}">${liqData.imbalanceSignal}</span>
+                <span class="detail-label">Flujo</span>
+                <span class="detail-value" style="color:${imbalanceColor}">${({ BULLISH: 'Compra', BEARISH: 'Venta' })[liqData.imbalanceSignal] || 'Neutro'}</span>
             </div>
             <div class="detail-row">
-                <span class="detail-label">Imbalance</span>
+                <span class="detail-label">Desbalance</span>
                 <span class="detail-value">${(liqData.imbalance * 100).toFixed(1)}%</span>
             </div>
             ${liqData.supports.length > 0 ? `

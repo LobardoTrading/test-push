@@ -160,7 +160,7 @@ const Chart = {
 
         // Utility buttons
         const utilBtns = [
-            { label: 'LOG', title: 'Escala logarítmica', action: (btn) => {
+            { label: 'Escala', title: 'Escala logarítmica', action: (btn) => {
                 this._logScale = !this._logScale;
                 btn.style.border = `1px solid ${this._logScale ? CONFIG.COLORS.blue : '#555'}`;
                 btn.style.color = this._logScale ? CONFIG.COLORS.blue : '#888';
@@ -428,7 +428,7 @@ const Chart = {
             link.download = `chart-${State.symbol}-${State.timeframe}-${Date.now()}.png`;
             link.href = this.canvas.toDataURL('image/png');
             link.click();
-            Utils.showNotification('📷 Chart guardado', 'success', 2000);
+            Utils.showNotification('Gráfico guardado', 'success', 2000);
         } catch (e) { Utils.showNotification('Error al capturar', 'error'); }
     },
 
@@ -606,7 +606,7 @@ const Chart = {
         const L = this._layout;
         const pY = (p) => L.topPad + L.chartHeight - ((p - L.minPrice) / L.priceRange * L.chartHeight);
         let cumVol = 0, cumTP = 0;
-        ctx.strokeStyle = '#ff6b9d'; ctx.lineWidth = 1.2; ctx.setLineDash([4, 2]); ctx.beginPath();
+        ctx.strokeStyle = '#3d6fad'; ctx.lineWidth = 1.2; ctx.setLineDash([4, 2]); ctx.beginPath();
         let s = false;
         L.visible.forEach((c, i) => {
             const tp = (c.h + c.l + c.c) / 3;
@@ -764,8 +764,8 @@ const Chart = {
 
     _drawLevels(ctx) {
         if (!State.analysis) return;
-        if (State.analysis.tp) this._drawPriceLine(ctx, State.analysis.tp, CONFIG.CHART.COLORS.tp, 'TP');
-        if (State.analysis.sl) this._drawPriceLine(ctx, State.analysis.sl, CONFIG.CHART.COLORS.sl, 'SL');
+        if (State.analysis.tp) this._drawPriceLine(ctx, State.analysis.tp, CONFIG.CHART.COLORS.tp, 'Objetivo');
+        if (State.analysis.sl) this._drawPriceLine(ctx, State.analysis.sl, CONFIG.CHART.COLORS.sl, 'Tope');
     },
 
     _drawPositionLevels(ctx) {
@@ -1139,18 +1139,18 @@ const Chart = {
         ctx.fillStyle = direction === 'LONG' ? CONFIG.COLORS.green : CONFIG.COLORS.red;
         ctx.font = 'bold 10px sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText(`📊 PREDICCIÓN ${direction}`, boxX + 8, boxY + 16);
+        ctx.fillText(direction === 'LONG' ? 'Pronóstico largo' : 'Pronóstico corto', boxX + 8, boxY + 16);
 
         // Stats
         ctx.font = '10px monospace';
         ctx.fillStyle = CONFIG.COLORS.text;
 
         const lines = [
-            `Confianza: ${confidence}%`,
-            `TP: +${tpDist}%`,
-            `SL: -${slDist}%`,
-            `R:R: ${rrRatio}:1`,
-            `Velas: ~${projected.length}`
+            `Confianza ${confidence}%`,
+            `Objetivo +${tpDist}%`,
+            `Tope -${slDist}%`,
+            `Relación ${rrRatio}:1`,
+            `Velas ~${projected.length}`
         ];
 
         lines.forEach((line, i) => {

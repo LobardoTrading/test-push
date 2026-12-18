@@ -40,6 +40,7 @@ const Lab = {
             Header.updateLabCount();
         }
         this._startRadar();
+        this._bindVisibilityResume();
 
         // FIX: Suscribirse a precios para actualizar PnL de bots en tiempo real
         this._pnlUpdatePending = false;
@@ -183,13 +184,13 @@ const Lab = {
                     <div class="radar-item-body">
                         <div class="radar-item-top">
                             <span class="radar-item-symbol">${op.symbol}</span>
-                            <span class="radar-item-dir" style="color:${dirColor}">${dirIcon} ${isEntry ? op.direction : 'WAIT'}</span>
+                            <span class="radar-item-dir" style="color:${dirColor}">${dirIcon} ${isEntry ? (op.direction === 'LONG' ? 'Largo' : 'Corto') : 'Esperar'}</span>
                             <span class="radar-item-conf" style="color:${sigColor}">${op.confidence}%</span>
                             <span class="radar-item-signal">${sigIcon}</span>
                         </div>
                         ${isEntry ? `
                             <div class="radar-item-bottom">
-                                R:R ${op.rr} · Bots ${op.greenBots}/${op.totalBots} · $${Utils.formatPrice(op.price)}
+                                Relación ${op.rr} · ${op.greenBots} de ${op.totalBots} lecturas a favor · $${Utils.formatPrice(op.price)}
                             </div>
                         ` : `
                             <div class="radar-item-bottom">${op.reason ? op.reason.substring(0, 60) : 'Sin señal'}</div>
@@ -245,6 +246,18 @@ const Lab = {
         }
     },
 
+    /** Bot ticks live in this tab. When it is closed they stop; opening it again restarts saved bots. */
+    _bindVisibilityResume() {
+        if (this._visibilityBound) return;
+        this._visibilityBound = true;
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) return;
+            this._getBots().filter(b => b.status === 'running').forEach(bot => {
+                this._botCheck(bot.id);
+            });
+        });
+    },
+
     // === STORAGE ===
 
     _getBots() {
@@ -252,9 +265,15 @@ const Lab = {
         catch (e) { return []; }
     },
 
-    _saveBots(bots) {
+    _saveBots(bots, sync) {
         try { localStorage.setItem(this._STORAGE_KEY, JSON.stringify(bots)); }
         catch (e) { console.error('Error saving bots:', e); }
+        if (sync && typeof CloudSync !== 'undefined') CloudSync.markDirty('agents');
+    },
+
+    _shouldSync(updates) {
+        const keys = ['trades', 'knowledge', 'learned', 'positions', 'currentBalance', 'stats', 'status', 'wallet', 'temperature', 'symbol', 'name', 'mode'];
+        return Object.keys(updates || {}).some(k => keys.includes(k));
     },
 
     _getBot(id) { return this._getBots().find(b => b.id === id); },
@@ -264,7 +283,7 @@ const Lab = {
         const idx = bots.findIndex(b => b.id === id);
         if (idx === -1) return null;
         Object.assign(bots[idx], updates);
-        this._saveBots(bots);
+        this._saveBots(bots, this._shouldSync(updates));
         return bots[idx];
     },
 
@@ -327,6 +346,7 @@ const Lab = {
                     if (data.riskConfig) localStorage.setItem('tp_risk_config', JSON.stringify(data.riskConfig));
                     if (data.smartHistory) localStorage.setItem('tp_smart_history', JSON.stringify(data.smartHistory));
                     if (data.eventLog) localStorage.setItem('tp_event_log', JSON.stringify(data.eventLog));
+                    if (typeof CloudSync !== 'undefined') CloudSync.markDirty('import');
 
                     // Restart
                     const imported = data.bots;
@@ -363,11 +383,11 @@ const Lab = {
             statsEl.innerHTML = `
                 <span>Bots: <b>${activeBots.length}</b></span>
                 <span>Corriendo: <b style="color:var(--green)">${running}</b></span>
-                <span>Trades: <b>${totalTrades}</b></span>
-                <span>PnL: <b style="color:${totalPnl >= 0 ? 'var(--green)' : 'var(--red)'}">${Utils.formatPnL(totalPnl)}</b></span>
+                <span>Operaciones: <b>${totalTrades}</b></span>
+                <span>Resultado: <b style="color:${totalPnl >= 0 ? 'var(--green)' : 'var(--red)'}">${Utils.formatPnL(totalPnl)}</b></span>
                 ${archiveBtn}
-                <button class="lab-io-btn" onclick="Lab.exportData()" title="Exportar datos">📥 Export</button>
-                <button class="lab-io-btn" onclick="Lab.importData()" title="Importar datos">📤 Import</button>
+                <button class="lab-io-btn" onclick="Lab.exportData()" title="Exportar datos">Exportar</button>
+                <button class="lab-io-btn" onclick="Lab.importData()" title="Importar datos">Importar</button>
             `;
         }
 
@@ -504,22 +524,22 @@ const Lab = {
             <div class="lab-bot-card ${isRunning ? 'running' : ''} ${bot.status === 'archived' ? 'archived' : ''}" data-id="${bot.id}">
                 <div class="lab-bot-header">
                     <div class="lab-bot-name">${bot.name}${autoTag}</div>
-                    <div class="lab-bot-status ${bot.status}">${isRunning ? '● Corriendo' : bot.status === 'archived' ? '📦 Archivado' : '○ Detenido'}</div>
+                    <div class="lab-bot-status ${bot.status}">${this.describeState(bot)}</div>
                 </div>
                 <div class="lab-bot-info">
                     <span class="lab-bot-symbol">${bot.symbol}USDT</span>
                     <span class="lab-bot-temp" style="color:${temp.color}">${temp.label}</span>
-                    <span class="lab-bot-mode">${bot.mode}</span>
+                    <span class="lab-bot-mode">${(CONFIG.MODES[bot.mode] && CONFIG.MODES[bot.mode].name) || bot.mode}</span>
                 </div>
                 <div class="lab-bot-wallet">
-                    <div class="lab-bot-wallet-row"><span>Wallet</span><span style="font-weight:700">${Utils.formatCurrency(bot.currentBalance)}</span></div>
+                    <div class="lab-bot-wallet-row"><span>Capital</span><span style="font-weight:700">${Utils.formatCurrency(bot.currentBalance)}</span></div>
                     <div class="lab-bot-wallet-row"><span>Inicial</span><span>${Utils.formatCurrency(bot.initialWallet)}</span></div>
                     <div class="lab-bot-wallet-row"><span>Rendimiento</span><span style="color:${parseFloat(walletPct) >= 0 ? 'var(--green)' : 'var(--red)'}; font-weight:700">${walletPct}%</span></div>
                 </div>
                 <div class="lab-bot-stats-grid">
-                    <div class="lab-bot-stat"><div class="lab-bot-stat-val">${bot.stats?.trades || 0}</div><div class="lab-bot-stat-label">Trades</div></div>
-                    <div class="lab-bot-stat"><div class="lab-bot-stat-val" style="color:${parseInt(wr) >= 50 ? 'var(--green)' : 'var(--red)'}">${wr}%</div><div class="lab-bot-stat-label">Win Rate</div></div>
-                    <div class="lab-bot-stat"><div class="lab-bot-stat-val" style="color:${pnl >= 0 ? 'var(--green)' : 'var(--red)'}">${Utils.formatPnL(pnl)}</div><div class="lab-bot-stat-label">PnL</div></div>
+                    <div class="lab-bot-stat"><div class="lab-bot-stat-val">${bot.stats?.trades || 0}</div><div class="lab-bot-stat-label">Operaciones</div></div>
+                    <div class="lab-bot-stat"><div class="lab-bot-stat-val" style="color:${parseInt(wr) >= 50 ? 'var(--green)' : 'var(--red)'}">${wr}%</div><div class="lab-bot-stat-label">Aciertos</div></div>
+                    <div class="lab-bot-stat"><div class="lab-bot-stat-val" style="color:${pnl >= 0 ? 'var(--green)' : 'var(--red)'}">${Utils.formatPnL(pnl)}</div><div class="lab-bot-stat-label">Resultado</div></div>
                     <div class="lab-bot-stat"><div class="lab-bot-stat-val">${posCount}</div><div class="lab-bot-stat-label">Abiertas</div></div>
                 </div>
                 ${(bot.trades || []).length >= 2 ? `
@@ -551,14 +571,14 @@ const Lab = {
                                     ${p.direction === 'LONG' ? '▲' : '▼'} ${p.symbol} <b>${Utils.formatPnL(bpnl)}</b> (${bpnlPct}%)
                                 </div>
                                 <div class="lab-pos-details">
-                                    <span>Entry $${Utils.formatPrice(p.entry)}</span>
-                                    <span>Lev ${p.leverage}x</span>
-                                    <span>Conf ${p.confidence}%</span>
+                                    <span>Entrada $${Utils.formatPrice(p.entry)}</span>
+                                    <span>Apalancamiento ${p.leverage}x</span>
+                                    <span>Confianza ${p.confidence}%</span>
                                     <span>⏱ ${elapsedStr}</span>
                                 </div>
                                 <div class="lab-pos-details">
-                                    <span style="color:var(--green)">TP ${tpDist}%</span>
-                                    <span style="color:var(--red)">SL ${slDist}%</span>
+                                    <span style="color:var(--green)">Objetivo ${tpDist}%</span>
+                                    <span style="color:var(--red)">Tope ${slDist}%</span>
                                     <span>Margen $${p.margin?.toFixed(1) || '?'}</span>
                                     ${p.regime ? `<span style="opacity:0.6">${p.regime}</span>` : ''}
                                 </div>
@@ -566,8 +586,15 @@ const Lab = {
                         }).join('')}
                     </div>
                 ` : ''}
+                <p class="lab-bot-now">${bot.activity || bot.lastNote || 'Todavía no revisó.'}</p>
+                <label class="lab-lev">Tope de apalancamiento
+                    <select onchange="Lab.setMaxLeverage('${bot.id}', this.value)">
+                        ${[10, 20, 30, 50].map(v => `<option value="${v}" ${(bot.maxLeverage || 10) == v ? 'selected' : ''}>${v}x</option>`).join('')}
+                    </select>
+                </label>
+                <p class="lab-lev-note">Margen aislado. A ${(bot.maxLeverage || 10)}x, un movimiento en contra de cerca de ${this._liqPct(bot.maxLeverage || 10)}% liquida solo ese margen.</p>
                 <div class="lab-bot-meta">
-                    <span>Checks: ${bot.checksRun || 0}</span>
+                    <span>Revisiones: ${bot.checksRun || 0}</span>
                     <span>${bot.lastCheck ? new Date(bot.lastCheck).toLocaleTimeString('es-AR', {hour:'2-digit',minute:'2-digit'}) : '--'}</span>
                 </div>
                 <div class="lab-bot-actions">
@@ -576,9 +603,10 @@ const Lab = {
                         <button class="lab-btn lab-btn-delete" onclick="Lab.confirmDelete('${bot.id}')" title="Eliminar permanentemente">🗑</button>
                     ` : `
                         ${isRunning
-                            ? `<button class="lab-btn lab-btn-stop" onclick="Lab.stopBot('${bot.id}')">⏹ Detener</button>`
-                            : `<button class="lab-btn lab-btn-start" onclick="Lab.startBot('${bot.id}')">▶ Iniciar</button>`
+                            ? `<button class="lab-btn lab-btn-stop" onclick="Lab.stopBot('${bot.id}')">Pausa</button>`
+                            : `<button class="lab-btn lab-btn-start" onclick="Lab.startBot('${bot.id}')">Iniciar</button>`
                         }
+                        <button class="lab-btn" onclick="Lab.resetBot('${bot.id}')">Reiniciar</button>
                         <button class="lab-btn lab-btn-knowledge" onclick="Lab.showKnowledge('${bot.id}')">📚 ${knowledgeCount}</button>
                         <button class="lab-btn lab-btn-archive" onclick="Lab.archiveBot('${bot.id}')" title="Archivar bot">📦</button>
                         <button class="lab-btn lab-btn-delete" onclick="Lab.confirmDelete('${bot.id}')" title="Eliminar bot">🗑</button>
@@ -601,7 +629,7 @@ const Lab = {
         modal.innerHTML = `
             <div class="modal" style="width:420px">
                 <div class="modal-header">
-                    <h3>🧪 Nuevo Bot</h3>
+                    <h3>Nuevo bot</h3>
                     <button class="modal-close" onclick="document.getElementById('labCreateModal').remove()">✕</button>
                 </div>
                 <div class="modal-body">
@@ -616,25 +644,40 @@ const Lab = {
                         </select>
                     </div>
                     <div class="setting-group">
-                        <label class="setting-label">Wallet Inicial (USDT)</label>
+                        <label class="setting-label">Capital inicial (USDT)</label>
                         <input type="number" id="labBotWallet" class="setting-input" value="100" min="10" max="100000" step="10">
+                        <div class="plain-actions" style="margin-top:8px">
+                            <button type="button" class="lab-btn" onclick="Lab.applySmallPreset(50)">Cuenta de 50</button>
+                            <button type="button" class="lab-btn" onclick="Lab.applySmallPreset(100)">Cuenta de 100</button>
+                        </div>
+                        <p class="lab-lev-note">Margen aislado: cada operación usa el 20% de la cuenta, con tope de 25 USDT. Una liquidación se lleva ese margen, no el resto.</p>
+                    </div>
+                    <div class="setting-group">
+                        <label class="setting-label">Tope de apalancamiento</label>
+                        <select id="labBotLev" class="setting-input" onchange="document.getElementById('labLevNote').textContent = Lab.liqNote(this.value)">
+                            <option value="10" selected>10x</option>
+                            <option value="20">20x</option>
+                            <option value="30">30x</option>
+                            <option value="50">50x</option>
+                        </select>
+                        <p class="lab-lev-note" id="labLevNote">A 10x, un movimiento en contra de cerca de 9,6% liquida solo el margen de esa operación. A 50x alcanza con cerca de 1,6%.</p>
                     </div>
                     <div class="setting-group">
                         <label class="setting-label">Modo</label>
                         <select id="labBotMode" class="setting-input">
-                            ${Object.entries(CONFIG.MODES).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('')}
+                            ${Object.entries(CONFIG.MODES).map(([k, v]) => `<option value="${k}" ${k === 'intraday' ? 'selected' : ''}>${v.name}</option>`).join('')}
                         </select>
                     </div>
                     <div class="setting-group">
                         <label class="setting-label">Temperatura</label>
                         <div class="lab-temp-selector">
-                            <button class="lab-temp-btn" data-temp="conservative" style="border-color:#5ebbff">🧊 Conservador<br><small>Conf ≥80%</small></button>
-                            <button class="lab-temp-btn active" data-temp="normal" style="border-color:#00d4ff">⚡ Normal<br><small>Conf ≥65%</small></button>
-                            <button class="lab-temp-btn" data-temp="aggressive" style="border-color:#ff6b6b">🔥 Agresivo<br><small>Conf ≥50%</small></button>
+                            <button class="lab-temp-btn" data-temp="conservative" style="border-color:#5ebbff">Conservador<br><small>Confianza ≥80%</small></button>
+                            <button class="lab-temp-btn active" data-temp="normal" style="border-color:#00d4ff">Normal<br><small>Confianza ≥65%</small></button>
+                            <button class="lab-temp-btn" data-temp="aggressive" style="border-color:#ff6b6b">Agresivo<br><small>Confianza ≥50%</small></button>
                         </div>
                     </div>
                     <div class="setting-actions">
-                        <button class="btn btn-analyze" onclick="Lab.createBot()">Crear Bot</button>
+                        <button class="btn btn-analyze" onclick="Lab.createBot()">Crear bot</button>
                         <button class="btn btn-short" onclick="document.getElementById('labCreateModal').remove()" style="flex:none; width:auto; padding:11px 20px;">Cancelar</button>
                     </div>
                 </div>
@@ -649,6 +692,20 @@ const Lab = {
         });
     },
 
+    applySmallPreset(amount) {
+        const wallet = document.getElementById('labBotWallet');
+        const lev = document.getElementById('labBotLev');
+        const note = document.getElementById('labLevNote');
+        if (wallet) wallet.value = String(amount);
+        if (lev) lev.value = '20';
+        if (note) note.textContent = this.liqNote(20) + ' El tope queda en 20x. Podés subirlo, pero a 50x alcanza con cerca de 1,6% en contra.';
+        const modal = document.getElementById('labCreateModal');
+        if (!modal) return;
+        modal.querySelectorAll('.lab-temp-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.temp === 'aggressive');
+        });
+    },
+
     createBot() {
         const name = document.getElementById('labBotName')?.value.trim() || 'Bot sin nombre';
         const symbol = document.getElementById('labBotSymbol')?.value || 'BTC';
@@ -657,7 +714,7 @@ const Lab = {
         const tempBtn = document.querySelector('#labCreateModal .lab-temp-btn.active');
         const temperature = tempBtn ? tempBtn.dataset.temp : 'normal';
 
-        if (wallet < 10 || wallet > 100000) { Utils.showNotification('Wallet: $10 — $100,000', 'warning'); return; }
+        if (wallet < 10 || wallet > 100000) { Utils.showNotification('El capital va de 10 a 100.000', 'warning'); return; }
 
         const bots = this._getBots();
         if (bots.length >= 10) { Utils.showNotification('Máximo 10 bots', 'warning'); return; }
@@ -666,13 +723,17 @@ const Lab = {
             id: 'bot_' + Date.now().toString(36) + Math.random().toString(36).substr(2, 4),
             name, symbol, mode, temperature,
             initialWallet: wallet, initialBalance: wallet, currentBalance: wallet,
-            status: 'idle', positions: [], trades: [], knowledge: [],
+            status: 'idle', positions: [], trades: [], knowledge: [], learned: {},
+            maxLeverage: Math.min(50, parseInt(document.getElementById('labBotLev')?.value, 10) || 10),
+            isolatedMarginPct: 20,
+            marginCap: 25,
+            decisions: [], lessons: [],
             stats: { trades: 0, wins: 0, losses: 0, totalPnl: 0 },
             checksRun: 0, lastCheck: null, createdAt: new Date().toISOString()
         };
 
         bots.push(bot);
-        this._saveBots(bots);
+        this._saveBots(bots, true);
         document.getElementById('labCreateModal')?.remove();
         this.render();
         Utils.showNotification(`🧪 Bot "${name}" creado`, 'success');
@@ -702,7 +763,7 @@ const Lab = {
         if (!bot) return;
         if (bot.status === 'running') this.stopBot(id);
         if ((bot.positions || []).length > 0) { Utils.showNotification('Cerrá las posiciones primero', 'warning'); return; }
-        this._saveBots(this._getBots().filter(b => b.id !== id));
+        this._saveBots(this._getBots().filter(b => b.id !== id), true);
         this.render();
         Header.updateLabCount();
         Utils.showNotification(`🗑 Bot "${bot.name}" eliminado`, 'info');
@@ -723,7 +784,7 @@ const Lab = {
             <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px;max-width:380px;width:90%;">
                 <div style="font-size:15px;font-weight:700;margin-bottom:8px;">🗑 Eliminar "${bot.name}"?</div>
                 <div style="font-size:12px;color:var(--text-secondary);margin-bottom:4px;">
-                    ${bot.stats?.trades || 0} trades · ${Utils.formatPnL(bot.stats?.totalPnl || 0)} PnL
+                    ${bot.stats?.trades || 0} operaciones · ${Utils.formatPnL(bot.stats?.totalPnl || 0)}
                 </div>
                 ${hasPositions ? `
                     <div style="font-size:11px;color:var(--red);margin-bottom:12px;padding:8px;background:var(--red-bg);border-radius:6px;">
@@ -773,7 +834,7 @@ const Lab = {
         // Force close any positions
         this._forceCloseAllPositions(id);
         // Delete permanently
-        this._saveBots(this._getBots().filter(b => b.id !== id));
+        this._saveBots(this._getBots().filter(b => b.id !== id), true);
         this.render();
         Header.updateLabCount();
         Utils.showNotification(`🗑 Bot "${bot.name}" eliminado permanentemente`, 'info');
@@ -804,7 +865,7 @@ const Lab = {
         // Stagger: cada bot arranca con delay diferente para no saturar
         const bots = this._getBots().filter(b => b.status === 'running');
         const botIndex = bots.findIndex(b => b.id === id);
-        const stagger = Math.max(0, botIndex) * 5000 + 3000; // 3s, 8s, 13s, 18s...
+        const stagger = Math.max(0, botIndex) * 1500 + 400;
 
         console.log(`🧪 Bot ${bot.name}: interval=${interval}ms, stagger=${stagger}ms`);
 
@@ -842,13 +903,89 @@ const Lab = {
         }
     },
 
+    _liqPct(lev) {
+        const n = Math.max(1, parseInt(lev, 10) || 10);
+        return Math.max(0, (1 / n - 0.004) * 100).toFixed(1).replace('.', ',');
+    },
+
+    liqNote(lev) {
+        return `A ${lev}x, un movimiento en contra de cerca de ${this._liqPct(lev)}% liquida solo el margen de esa operación.`;
+    },
+
+    describeState(bot) {
+        if ((bot.positions || []).length) return 'En una operación';
+        if (bot.status === 'running') {
+            if (bot.nextCheckAt && Date.now() < new Date(bot.nextCheckAt).getTime() - 1500) return 'Esperando';
+            return 'Revisando';
+        }
+        if (!bot.lastCheck) return 'Sin iniciar';
+        return 'En pausa';
+    },
+
+    _stripCodes(text) {
+        return String(text || '').replace(/\s*\(\d+\s*G[^)]*\)/gi, '').replace(/\s+/g, ' ').trim();
+    },
+
+    _whyYes(result) {
+        const notes = (result.short_notes || []).filter(Boolean).map(s => this._stripCodes(s));
+        const reason = this._stripCodes(result.reason || '');
+        return ['Entró en corto.', reason, notes[0]].filter(Boolean).join(' ');
+    },
+
+    _whyNot(bot, result) {
+        if (result.short_filter === 'tendencia_alcista') {
+            return 'No entró: la moneda viene subiendo y el RSI no está alto.';
+        }
+        if (result.short_filter === 'funding_caro') {
+            return 'No entró: el funding está muy negativo y el corto sale caro.';
+        }
+        const decision = (result.decision || '').toUpperCase();
+        const temp = this.TEMPERATURES[bot.temperature] || this.TEMPERATURES.normal;
+        if (decision === 'ENTER' && (result.confidence || 0) < temp.minConfidence) {
+            return `No entró: la confianza es ${Math.round(result.confidence || 0)}%, y este bot pide al menos ${temp.minConfidence}%.`;
+        }
+        if (decision === 'ENTER' && result.direction === 'LONG') {
+            return 'No entró: la señal salió en largo y este bot opera cortos.';
+        }
+        const reds = (result.bots || []).filter(b => String(b.signal || '').toUpperCase() === 'RED').slice(0, 2);
+        if (reds.length) {
+            const bit = reds.map(b => `${b.name}: ${this._stripCodes((b.reason || '').split('|')[0])}`).join('. ');
+            return `No entró: ${bit}.`;
+        }
+        const note = (result.short_notes || [])[0];
+        return `No entró: ${this._stripCodes(note || result.reason || 'la vela cerrada no junta acuerdo')}.`;
+    },
+
+    setMaxLeverage(id, value) {
+        const n = Math.min(50, Math.max(1, parseInt(value, 10) || 10));
+        this._updateBot(id, { maxLeverage: n });
+        this.render();
+        if (typeof LearnBoard !== 'undefined') LearnBoard.render();
+    },
+
+    resetBot(id) {
+        const bot = this._getBot(id);
+        if (!bot) return;
+        if (!confirm(`Reiniciar ${bot.name}. Vuelve el capital inicial y se borra el aprendizaje de este bot.`)) return;
+        this._updateBot(id, {
+            currentBalance: bot.initialWallet,
+            positions: [],
+            trades: [],
+            knowledge: [],
+            learned: {},
+            lessons: [],
+            decisions: [],
+            stats: { trades: 0, wins: 0, losses: 0, totalPnl: 0 },
+            checksRun: 0,
+            lastNote: 'Reiniciado.',
+            activity: 'Reiniciado. Todavía no revisó.',
+        });
+        this.render();
+        Utils.showNotification(`${bot.name} reiniciado`, 'info');
+    },
+
     async _botCheck(id) {
         // Don't run bot checks while radar is scanning (prevents API overload)
-        if (this._scanRunning) {
-            console.log(`🧪 Bot ${id}: skipping check — radar scanning`);
-            return;
-        }
-        
         let bot = this._getBot(id);
         if (!bot || bot.status !== 'running') {
             if (this._intervals[id]) { clearInterval(this._intervals[id]); delete this._intervals[id]; }
@@ -867,6 +1004,8 @@ const Lab = {
         bot = this._getBot(id);
 
         if ((bot.positions || []).length > 0) {
+            const pos = bot.positions[0];
+            this._updateBot(id, { activity: `En corto en ${pos.symbol}. Sigue la operación abierta.` });
             this._renderIfOpen();
             return;
         }
@@ -883,21 +1022,35 @@ const Lab = {
 
             if (!result) return;
 
-            if (this._evaluateBotEntry(bot, result)) {
-                // Risk Manager gate — última barrera antes de abrir
-                if (typeof RiskManager !== 'undefined') {
-                    const riskCheck = RiskManager.canTrade(bot);
-                    if (!riskCheck.allowed) {
-                        console.log(`🛡️ ${bot.name}: BLOCKED by Risk Manager — ${riskCheck.reason}`);
-                        return;
-                    }
-                }
-                console.log(`🧪 ${bot.name}: ENTERING ${result.direction}`);
-                this._botOpenPosition(id, result);
-            } else {
-                // Log skip reason al EventFeed
-                EventFeed.botCheck(bot.name, result);
+            const wanted = this._evaluateBotEntry(bot, result);
+            let blocked = '';
+            if (wanted && typeof RiskManager !== 'undefined') {
+                const riskCheck = RiskManager.canTrade(bot);
+                if (!riskCheck.allowed) blocked = riskCheck.reason || 'el riesgo no deja operar';
             }
+            const entered = wanted && !blocked;
+            const sentence = blocked
+                ? `No entró: ${blocked}`
+                : (entered ? this._whyYes(result) : this._whyNot(bot, result));
+            const every = { scalping: 45000, intraday: 60000, swing: 120000, position: 240000 }[bot.mode] || 60000;
+            const next = new Date(Date.now() + every);
+            const nextLabel = next.toLocaleTimeString('es-AR', {
+                hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires',
+            });
+            const log = { at: new Date().toISOString(), symbol: bot.symbol, entered, sentence };
+            this._updateBot(id, {
+                lastNote: sentence,
+                lastDecision: result.decision,
+                lastConfidence: result.confidence,
+                lastDirection: result.direction,
+                decisions: [log, ...(bot.decisions || [])].slice(0, 40),
+                activity: entered
+                    ? `Entró en corto en ${bot.symbol}. Próxima revisión ${nextLabel}.`
+                    : `Revisó ${bot.symbol}. Próxima revisión ${nextLabel}.`,
+                nextCheckAt: next.toISOString(),
+            });
+            if (entered) this._botOpenPosition(id, result);
+            else if (typeof EventFeed !== 'undefined') EventFeed.botCheck(bot.name, result);
         } catch (e) {
             console.error(`Bot ${bot.name} error:`, e);
             EventFeed.error(`Bot ${bot.name}`, e);
@@ -1001,6 +1154,8 @@ const Lab = {
 
         // Knowledge-based filtering via LearningEngine
         if (typeof LearningEngine !== 'undefined') {
+            // evaluate() is synchronous. Awaiting a Promise here used to make
+            // learn.allowed undefined and block every entry.
             const learn = LearningEngine.evaluate(bot, result);
             if (!learn.allowed) {
                 console.log(`🧠 ${bot.name}: skip — ${learn.reason}`);
@@ -1149,11 +1304,14 @@ const Lab = {
         }
 
         const sniperCfg = typeof Autonomy !== 'undefined' ? Autonomy.getSniperConfig() : null;
-        const leverage = sniperCfg ? sniperCfg.leverage : (result.leverage || CONFIG.MODES[bot.mode]?.lev || 10);
-        
-        // Dynamic position sizing — Sniper overrides RiskManager
+        const cap = Math.min(50, Math.max(1, parseInt(bot.maxLeverage, 10) || 10));
+        const rawLev = sniperCfg ? sniperCfg.leverage : (result.leverage || cap);
+        const leverage = Math.max(1, Math.min(cap, rawLev));
+
         let margin;
-        if (sniperCfg) {
+        if (bot.isolatedMarginPct) {
+            margin = Math.min(bot.currentBalance * (bot.isolatedMarginPct / 100), bot.marginCap || 25);
+        } else if (sniperCfg) {
             margin = bot.currentBalance * (sniperCfg.marginPct / 100);
         } else if (typeof RiskManager !== 'undefined') {
             margin = RiskManager.calculateOptimalMargin(bot, temp.risk);
@@ -1162,11 +1320,10 @@ const Lab = {
         }
         if (margin <= 0 || margin > bot.currentBalance * 0.95) return;
 
-        const size = margin * leverage;
-        const fee = size * (CONFIG.TRADING?.FEE_RATE || 0.0004);
+        const liqDist = Math.max(0, 1 / leverage - 0.004);
         const liqPrice = direction === 'LONG'
-            ? price * (1 - 0.996 / leverage)
-            : price * (1 + 0.996 / leverage);
+            ? price * (1 - liqDist)
+            : price * (1 + liqDist);
 
         // === ATR-BASED TP/SL ===
         // 1. Get ATR from backend result (already calculated per interval)
@@ -1215,7 +1372,11 @@ const Lab = {
         // 5. Enforce minimum 2:1 R:R
         if (tpDist < slDist * 2) tpDist = slDist * 2;
 
-        // 6. Volatility gate: if SL > maxSlPct, too volatile for this mode — skip
+        if (bot.isolatedMarginPct) {
+            const room = price * Math.max(0, 1 / leverage - 0.004) * 0.75;
+            if (room > 0 && slDist > room) slDist = room;
+        }
+
         const slPct = (slDist / price) * 100;
         if (slPct > mults.maxSlPct) {
             console.log(`🧪 ${bot.name}: skip — volatilidad alta (SL ${slPct.toFixed(2)}% > max ${mults.maxSlPct}%)`);
@@ -1234,6 +1395,9 @@ const Lab = {
         // Capture market regime at entry
         const regime = (typeof Intelligence !== 'undefined' && Intelligence.getMarketScore())
             ? Intelligence.getMarketScore().regime : null;
+
+        const size = margin * leverage;
+        const fee = size * (CONFIG.TRADING?.FEE_RATE || 0.0004);
 
         const position = {
             id: 'bpos_' + Date.now().toString(36),
@@ -1276,7 +1440,7 @@ const Lab = {
                 `👻 ${bot.name}: SHADOW ${direction} ${bot.symbol} @ $${Utils.formatPrice(price)} (${result.confidence}%)`,
                 'info'
             );
-            EventFeed.log('trade', '👻', `SHADOW ${bot.name}: ${direction} ${bot.symbol} @ $${Utils.formatPrice(price)} (${result.confidence}%)`);
+            EventFeed.log('trade', '👻', `Sombra ${bot.name}: ${direction === 'LONG' ? 'largo' : 'corto'} ${bot.symbol} a $${Utils.formatPrice(price)} (${result.confidence}%)`);
         } else {
             this._updateBot(id, {
                 positions: [position],
@@ -1305,12 +1469,12 @@ const Lab = {
 
             // Standard TP/SL/Liq checks first
             if (pos.direction === 'LONG') {
-                if (pos.tp && price >= pos.tp) { toClose.push({ pos, reason: 'TP Hit ✅', price }); continue; }
-                if (pos.sl && price <= pos.sl) { toClose.push({ pos, reason: 'SL Hit 🛑', price }); continue; }
+                if (pos.tp && price >= pos.tp) { toClose.push({ pos, reason: 'Objetivo', price }); continue; }
+                if (pos.sl && price <= pos.sl) { toClose.push({ pos, reason: 'Tope', price }); continue; }
                 if (pos.liq && price <= pos.liq) { toClose.push({ pos, reason: 'Liquidación ⚠️', price }); continue; }
             } else {
-                if (pos.tp && price <= pos.tp) { toClose.push({ pos, reason: 'TP Hit ✅', price }); continue; }
-                if (pos.sl && price >= pos.sl) { toClose.push({ pos, reason: 'SL Hit 🛑', price }); continue; }
+                if (pos.tp && price <= pos.tp) { toClose.push({ pos, reason: 'Objetivo', price }); continue; }
+                if (pos.sl && price >= pos.sl) { toClose.push({ pos, reason: 'Tope', price }); continue; }
                 if (pos.liq && price >= pos.liq) { toClose.push({ pos, reason: 'Liquidación ⚠️', price }); continue; }
             }
 
@@ -1552,7 +1716,7 @@ const Lab = {
                 `👻 ${bot.name}: ${isWin ? '✅' : '❌'} SHADOW ${reason} | ${Utils.formatPnL(pnl)}`,
                 'info'
             );
-            EventFeed.log('trade', '👻', `SHADOW ${bot.name}: ${isWin ? 'WIN' : 'LOSS'} ${Utils.formatPnL(pnl)} — ${reason}`);
+            EventFeed.log('trade', '👻', `Sombra ${bot.name}: ${isWin ? 'a favor' : 'en contra'} ${Utils.formatPnL(pnl)}. ${reason}`);
         } else {
             stats.trades++;
             if (isWin) stats.wins++; else stats.losses++;
@@ -1644,6 +1808,11 @@ const Lab = {
         // FIX: Increased from 50 to 200 — need more samples for statistical learning
         if (knowledge.length > 200) knowledge.splice(0, knowledge.length - 200);
         this._updateBot(botId, { knowledge });
+
+        const updated = this._getBot(botId);
+        if (updated && typeof LearningEngine !== 'undefined' && LearningEngine.noteClosedTrade) {
+            LearningEngine.noteClosedTrade(updated);
+        }
     },
 
     showKnowledge(botId) {
@@ -1670,7 +1839,7 @@ const Lab = {
                 if (report.hasData && report.patterns && report.patterns.length > 0) {
                     patternsHTML = `
                         <div style="margin-top:10px; padding:8px 10px; background:rgba(0,212,255,0.08); border:1px solid rgba(0,212,255,0.2); border-radius:6px;">
-                            <div style="font-size:10px; color:var(--gold); font-weight:600; margin-bottom:6px;">🧠 PATRONES APRENDIDOS</div>
+                            <div style="font-size:10px; color:var(--gold); font-weight:600; margin-bottom:6px;">Patrones aprendidos</div>
                             ${report.patterns.map(p => `<div style="font-size:11px; color:var(--text-secondary); padding:2px 0;">• ${p}</div>`).join('')}
                             ${report.optimalConfidence ? `<div style="font-size:10px; color:var(--dim); margin-top:6px;">Conf. óptimo sugerido: ≥${report.optimalConfidence}%</div>` : ''}
                         </div>
@@ -1689,10 +1858,10 @@ const Lab = {
                     <div class="modal-body">
                         <div class="knowledge-summary">
                             <div class="knowledge-stat-grid">
-                                <div class="knowledge-stat"><div class="knowledge-stat-label">Wins</div><div class="knowledge-stat-val" style="color:var(--green)">${wins.length}</div></div>
-                                <div class="knowledge-stat"><div class="knowledge-stat-label">Losses</div><div class="knowledge-stat-val" style="color:var(--red)">${losses.length}</div></div>
-                                <div class="knowledge-stat"><div class="knowledge-stat-label">Conf. Wins</div><div class="knowledge-stat-val">${wins.length ? (wins.reduce((s,l) => s+l.confidence, 0)/wins.length).toFixed(0) : '--'}%</div></div>
-                                <div class="knowledge-stat"><div class="knowledge-stat-label">Conf. Losses</div><div class="knowledge-stat-val">${losses.length ? (losses.reduce((s,l) => s+l.confidence, 0)/losses.length).toFixed(0) : '--'}%</div></div>
+                                <div class="knowledge-stat"><div class="knowledge-stat-label">Aciertos</div><div class="knowledge-stat-val" style="color:var(--green)">${wins.length}</div></div>
+                                <div class="knowledge-stat"><div class="knowledge-stat-label">Pérdidas</div><div class="knowledge-stat-val" style="color:var(--red)">${losses.length}</div></div>
+                                <div class="knowledge-stat"><div class="knowledge-stat-label">Confianza en aciertos</div><div class="knowledge-stat-val">${wins.length ? (wins.reduce((s,l) => s+l.confidence, 0)/wins.length).toFixed(0) : '--'}%</div></div>
+                                <div class="knowledge-stat"><div class="knowledge-stat-label">Confianza en pérdidas</div><div class="knowledge-stat-val">${losses.length ? (losses.reduce((s,l) => s+l.confidence, 0)/losses.length).toFixed(0) : '--'}%</div></div>
                             </div>
                         </div>
                         ${patternsHTML}
@@ -1704,7 +1873,7 @@ const Lab = {
                                         <span style="color:${l.pnl >= 0 ? 'var(--green)' : 'var(--red)'}">${Utils.formatPnL(l.pnl)}</span>
                                     </div>
                                     <div class="knowledge-lesson-insight">${l.insight}</div>
-                                    <div class="knowledge-lesson-meta">Conf: ${l.confidence}% · ${l.duration}m · ${new Date(l.timestamp).toLocaleDateString('es-AR')}</div>
+                                    <div class="knowledge-lesson-meta">Confianza ${l.confidence}% · ${l.duration} min · ${new Date(l.timestamp).toLocaleDateString('es-AR')}</div>
                                 </div>
                             `).join('')}
                         </div>
@@ -1718,6 +1887,7 @@ const Lab = {
     _renderIfOpen() {
         const overlay = document.getElementById('labOverlay');
         if (overlay && overlay.classList.contains('active')) this.render();
+        if (typeof LearnBoard !== 'undefined' && LearnBoard._open) LearnBoard.render();
     },
 
     // ═══════════════════════════════════════
@@ -1726,7 +1896,7 @@ const Lab = {
 
     toggleAutonomy() {
         if (typeof Autonomy === 'undefined') {
-            Utils.showNotification('Autonomy no disponible', 'error');
+            Utils.showNotification('El control automático no está disponible', 'error');
             return;
         }
 
@@ -1779,11 +1949,11 @@ const Lab = {
                     <span class="autonomy-stat-value">${activeBots}</span>
                 </div>
                 <div class="autonomy-stat">
-                    <span class="autonomy-stat-label">Auto Trades</span>
+                    <span class="autonomy-stat-label">Operaciones auto</span>
                     <span class="autonomy-stat-value">${status.stats.totalTrades}</span>
                 </div>
                 <div class="autonomy-stat">
-                    <span class="autonomy-stat-label">Win Rate</span>
+                    <span class="autonomy-stat-label">Aciertos</span>
                     <span class="autonomy-stat-value">${status.stats.winRate.toFixed(0)}%</span>
                 </div>
             `;
@@ -1803,7 +1973,7 @@ const Lab = {
         if (!grid) return;
 
         if (typeof MasterBots === 'undefined' || !MasterBots._masters || MasterBots._masters.length === 0) {
-            grid.innerHTML = '<div class="lab-empty" style="padding:20px; text-align:center; color:var(--dim); font-size:11px;">Sin MasterBots aún. Los bots con buen rendimiento se promueven automáticamente.</div>';
+            grid.innerHTML = '<div class="lab-empty" style="padding:20px; text-align:center; color:var(--dim); font-size:11px;">Todavía no hay bots maestros. Los que rinden pasan solos a esta lista.</div>';
             return;
         }
 
@@ -1814,15 +1984,15 @@ const Lab = {
                 </div>
                 <div class="master-card-stats">
                     <div class="master-stat">
-                        <span class="master-stat-label">Win Rate</span>
+                        <span class="master-stat-label">Aciertos</span>
                         <span class="master-stat-value" style="color:var(--green)">${((m.winRate || 0) * 100).toFixed(0)}%</span>
                     </div>
                     <div class="master-stat">
-                        <span class="master-stat-label">Trades</span>
+                        <span class="master-stat-label">Operaciones</span>
                         <span class="master-stat-value">${m.trades || 0}</span>
                     </div>
                     <div class="master-stat">
-                        <span class="master-stat-label">PnL</span>
+                        <span class="master-stat-label">Resultado</span>
                         <span class="master-stat-value" style="color:${(m.totalPnl || 0) >= 0 ? 'var(--green)' : 'var(--red)'}">
                             ${(m.totalPnl || 0) >= 0 ? '+' : ''}$${(m.totalPnl || 0).toFixed(2)}
                         </span>
@@ -1856,27 +2026,27 @@ const Lab = {
                 if (dbEl && stats) {
                     dbEl.innerHTML = `
                         <div class="learning-stat">
-                            <span class="learning-stat-label">Total Trades</span>
+                            <span class="learning-stat-label">Operaciones</span>
                             <span class="learning-stat-value">${stats.totalTrades || 0}</span>
                         </div>
                         <div class="learning-stat">
-                            <span class="learning-stat-label">Last 30 Days</span>
+                            <span class="learning-stat-label">Últimos 30 días</span>
                             <span class="learning-stat-value">${stats.last30DaysTrades || 0}</span>
                         </div>
                         <div class="learning-stat">
-                            <span class="learning-stat-label">Unique Symbols</span>
+                            <span class="learning-stat-label">Pares distintos</span>
                             <span class="learning-stat-value">${stats.uniqueSymbols || 0}</span>
                         </div>
                         <div class="learning-stat">
-                            <span class="learning-stat-label">Unique Bots</span>
+                            <span class="learning-stat-label">Bots distintos</span>
                             <span class="learning-stat-value">${stats.uniqueBots || 0}</span>
                         </div>
                     `;
                 }
             }).catch(() => {});
-            dbStatsHTML = '<div class="learning-stats-grid" id="labDbStats"><div style="color:var(--dim)">Loading...</div></div>';
+            dbStatsHTML = '<div class="learning-stats-grid" id="labDbStats"><div style="color:var(--dim)">Cargando.</div></div>';
         } else {
-            dbStatsHTML = '<div class="learning-stats-grid"><div style="color:var(--dim)">TradeDB not available</div></div>';
+            dbStatsHTML = '<div class="learning-stats-grid"><div style="color:var(--dim)">El archivo local no está listo.</div></div>';
         }
 
         // Learning Effectiveness
@@ -1886,15 +2056,15 @@ const Lab = {
                 effectivenessHTML = `
                     <div class="learning-effectiveness">
                         <div class="learning-eff-status ${effectiveness.isEffective ? 'effective' : 'neutral'}">
-                            ${effectiveness.isEffective ? '✅ Effective' : '⚠️ Neutral'}
+                            ${effectiveness.isEffective ? 'El filtro sirve' : 'El filtro es neutro'}
                         </div>
                         <div class="learning-eff-grid">
                             <div class="learning-stat">
-                                <span class="learning-stat-label">Blocked</span>
+                                <span class="learning-stat-label">Bloqueadas</span>
                                 <span class="learning-stat-value">${effectiveness.blocked} <small>(${effectiveness.blockedAccuracy})</small></span>
                             </div>
                             <div class="learning-stat">
-                                <span class="learning-stat-label">Allowed</span>
+                                <span class="learning-stat-label">Permitidas</span>
                                 <span class="learning-stat-value">${effectiveness.allowed} <small>(${effectiveness.allowedWinRate})</small></span>
                             </div>
                         </div>
@@ -1902,7 +2072,7 @@ const Lab = {
                     </div>
                 `;
             } else {
-                effectivenessHTML = '<div style="color:var(--dim); font-size:11px; text-align:center; padding:10px;">Collecting data... (need 20+ evaluations)</div>';
+                effectivenessHTML = '<div style="color:var(--dim); font-size:11px; text-align:center; padding:10px;">Faltan datos. Hacen falta 20 evaluaciones.</div>';
             }
 
             // Patterns from all bots
@@ -1927,7 +2097,7 @@ const Lab = {
                 `;
             }
         } else {
-            effectivenessHTML = '<div style="color:var(--dim); text-align:center;">LearningEngine not available</div>';
+            effectivenessHTML = '<div style="color:var(--dim); text-align:center;">El aprendizaje no está disponible.</div>';
         }
 
         container.innerHTML = `

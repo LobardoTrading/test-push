@@ -94,7 +94,7 @@ const API = {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ symbol, direction, leverage, interval }),
-            timeout: 12000
+            timeout: 25000
         }, 0)); // No retries for analyze — faster failure, radar will retry next cycle
     }
 };
@@ -197,18 +197,21 @@ const DataService = {
 
         try {
             const data = await API.getPrices();
+            if (!data || data.error) throw new Error(data && data.error || 'prices');
             // Soportar nuevo formato {data, source} y formato legacy
             const prices = data.data || data;
+            if (!prices || prices.error || typeof prices.price === 'number') {
+                throw new Error('Respuesta de precios inválida');
+            }
             State.updatePrices(prices);
             this._failCount = 0;
+            this._setMarketError('');
         } catch (error) {
             this._failCount++;
             State.set('isConnected', false);
 
-            if (this._failCount === 1) {
-                Utils.showNotification('📡 Error de conexión - Reintentando...', 'warning');
-            } else if (this._failCount >= this._maxFails) {
-                Utils.showNotification('📡 Conexión perdida - Verificá tu internet', 'error');
+            this._setMarketError('No pude leer los precios. Reintentar.');
+            if (this._failCount >= this._maxFails) {
                 this.stop();
                 setTimeout(() => {
                     this._failCount = 0;
@@ -218,6 +221,18 @@ const DataService = {
         } finally {
             this._fetchingPrices = false;
         }
+    },
+
+    _setMarketError(message) {
+        const box = document.getElementById('marketError');
+        const text = document.getElementById('marketErrorText');
+        if (!box) return;
+        if (!message) {
+            box.hidden = true;
+            return;
+        }
+        box.hidden = false;
+        if (text) text.textContent = message;
     },
 
     /** Fetch y actualizar velas (con dedup) */

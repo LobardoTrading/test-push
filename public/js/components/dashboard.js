@@ -40,6 +40,10 @@ const Dashboard = {
     },
 
     render() {
+        if (typeof LearnBoard !== 'undefined') {
+            LearnBoard.render();
+            return;
+        }
         const container = document.getElementById('dashboardContent');
         if (!container) return;
 
@@ -47,21 +51,11 @@ const Dashboard = {
         const stats = this._calcStats(bots);
 
         // Show helpful state when no data
-        if (bots.length === 0 || stats.totalTrades === 0) {
+        if (bots.length === 0) {
             container.innerHTML = `
                 <div class="cockpit-empty">
-                    <div class="cockpit-empty-icon">📊</div>
-                    <div class="cockpit-empty-title">Performance Analytics</div>
-                    <div class="cockpit-empty-desc">
-                        ${bots.length === 0
-                            ? 'Creá bots en el LAB para ver estadísticas de performance aquí.'
-                            : 'Tus bots aún no tienen trades completados. Las estadísticas aparecerán cuando haya datos.'}
-                    </div>
-                    <div class="cockpit-empty-tips">
-                        <div class="cockpit-tip">💡 Usá <strong>Analizar</strong> para evaluar oportunidades de trading</div>
-                        <div class="cockpit-tip">🤖 Creá bots en el <strong>LAB</strong> para trading autónomo</div>
-                        <div class="cockpit-tip">📈 Este dashboard mostrará métricas como Sharpe Ratio, Sortino, Win Rate, etc.</div>
-                    </div>
+                    <div class="cockpit-empty-title">Todavía no hay bots</div>
+                    <div class="cockpit-empty-desc">Creá uno en Lab. Acá vas a ver aciertos, resultado, la curva y qué aprendió cada uno.</div>
                 </div>
             `;
             return;
@@ -74,15 +68,15 @@ const Dashboard = {
                     <div class="cockpit-metric-value ${stats.totalPnl >= 0 ? 'positive' : 'negative'}">
                         ${stats.totalPnl >= 0 ? '+' : ''}$${stats.totalPnl.toFixed(2)}
                     </div>
-                    <div class="cockpit-metric-label">Total P&L</div>
+                    <div class="cockpit-metric-label">Resultado</div>
                 </div>
                 <div class="cockpit-metric">
                     <div class="cockpit-metric-value">${stats.winRate}%</div>
-                    <div class="cockpit-metric-label">Win Rate</div>
+                    <div class="cockpit-metric-label">Aciertos</div>
                 </div>
                 <div class="cockpit-metric">
                     <div class="cockpit-metric-value">${stats.totalTrades}</div>
-                    <div class="cockpit-metric-label">Trades</div>
+                    <div class="cockpit-metric-label">Operaciones</div>
                 </div>
                 <div class="cockpit-metric">
                     <div class="cockpit-metric-value">${stats.sharpe}</div>
@@ -90,7 +84,7 @@ const Dashboard = {
                 </div>
                 <div class="cockpit-metric">
                     <div class="cockpit-metric-value negative">${stats.maxDrawdown}%</div>
-                    <div class="cockpit-metric-label">Max DD</div>
+                    <div class="cockpit-metric-label">Caída máxima</div>
                 </div>
             </div>
 
@@ -98,38 +92,38 @@ const Dashboard = {
             <div class="cockpit-grid">
                 <!-- Left: Performance Details -->
                 <div class="cockpit-card">
-                    <div class="cockpit-card-header">Performance Breakdown</div>
+                    <div class="cockpit-card-header">Desglose</div>
                     <div class="cockpit-card-body">
                         <div class="cockpit-row">
-                            <span>Profit Factor</span>
+                            <span>Factor de beneficio</span>
                             <span class="cockpit-value">${stats.profitFactor}</span>
                         </div>
                         <div class="cockpit-row">
-                            <span>Sortino Ratio</span>
+                            <span>Sortino</span>
                             <span class="cockpit-value">${stats.sortino}</span>
                         </div>
                         <div class="cockpit-row">
-                            <span>Avg Win</span>
+                            <span>Ganancia media</span>
                             <span class="cockpit-value positive">+$${stats.avgWin.toFixed(2)}</span>
                         </div>
                         <div class="cockpit-row">
-                            <span>Avg Loss</span>
+                            <span>Pérdida media</span>
                             <span class="cockpit-value negative">-$${stats.avgLoss.toFixed(2)}</span>
                         </div>
                         <div class="cockpit-row">
-                            <span>Best Trade</span>
+                            <span>Mejor operación</span>
                             <span class="cockpit-value positive">+$${stats.bestTrade.toFixed(2)}</span>
                         </div>
                         <div class="cockpit-row">
-                            <span>Worst Trade</span>
+                            <span>Peor operación</span>
                             <span class="cockpit-value negative">-$${Math.abs(stats.worstTrade).toFixed(2)}</span>
                         </div>
                         <div class="cockpit-row">
-                            <span>Winning Streak</span>
+                            <span>Racha de aciertos</span>
                             <span class="cockpit-value">${stats.maxWinStreak}</span>
                         </div>
                         <div class="cockpit-row">
-                            <span>Losing Streak</span>
+                            <span>Racha de pérdidas</span>
                             <span class="cockpit-value">${stats.maxLoseStreak}</span>
                         </div>
                     </div>
@@ -137,24 +131,24 @@ const Dashboard = {
 
                 <!-- Right: System Status -->
                 <div class="cockpit-card">
-                    <div class="cockpit-card-header">System Status</div>
+                    <div class="cockpit-card-header">Estado</div>
                     <div class="cockpit-card-body">
                         <div class="cockpit-row">
-                            <span>Active Bots</span>
+                            <span>Bots activos</span>
                             <span class="cockpit-value">${stats.activeBots} / ${bots.length}</span>
                         </div>
                         <div class="cockpit-row">
-                            <span>Open Positions</span>
+                            <span>Posiciones abiertas</span>
                             <span class="cockpit-value">${stats.openPositions}</span>
                         </div>
                         <div class="cockpit-row">
-                            <span>Daily P&L</span>
+                            <span>Resultado del día</span>
                             <span class="cockpit-value ${stats.dailyPnl >= 0 ? 'positive' : 'negative'}">
                                 ${stats.dailyPnl >= 0 ? '+' : ''}$${stats.dailyPnl.toFixed(2)}
                             </span>
                         </div>
                         <div class="cockpit-row">
-                            <span>Risk Status</span>
+                            <span>Riesgo</span>
                             <span class="cockpit-status ${stats.riskStatus}">${stats.riskStatusText}</span>
                         </div>
                         ${this._renderLearningStatus()}
@@ -177,21 +171,21 @@ const Dashboard = {
         if (!eff) {
             return `
                 <div class="cockpit-row">
-                    <span>Learning</span>
-                    <span class="cockpit-status neutral">Collecting data...</span>
+                    <span>Aprendizaje</span>
+                    <span class="cockpit-status neutral">Faltan datos</span>
                 </div>
             `;
         }
 
         return `
             <div class="cockpit-row">
-                <span>Learning Filter</span>
+                <span>Filtro de aprendizaje</span>
                 <span class="cockpit-status ${eff.isEffective ? 'good' : 'neutral'}">
-                    ${eff.isEffective ? 'Effective' : 'Neutral'}
+                    ${eff.isEffective ? 'Sirve' : 'Neutro'}
                 </span>
             </div>
             <div class="cockpit-row">
-                <span>Blocked Accuracy</span>
+                <span>Acierto al bloquear</span>
                 <span class="cockpit-value">${eff.blockedAccuracy}</span>
             </div>
         `;
@@ -201,44 +195,58 @@ const Dashboard = {
         const activeBots = bots.filter(b => b.status !== 'archived').slice(0, 8);
         if (activeBots.length === 0) return '';
 
-        const rows = activeBots.map(bot => {
-            const pnl = bot.stats?.totalPnl || 0;
-            const trades = bot.stats?.trades || 0;
-            const wr = trades > 0 ? ((bot.stats.wins / trades) * 100).toFixed(0) : '--';
-            const isRunning = bot.status === 'running';
+        const cards = activeBots.map(bot => this._botCard(bot)).join('');
+        return `<div class="bot-card-grid">${cards}</div>`;
+    },
 
-            return `
-                <tr class="${isRunning ? '' : 'inactive'}">
-                    <td>
-                        <span class="bot-status-dot ${isRunning ? 'active' : ''}"></span>
-                        ${bot.name}
-                    </td>
-                    <td>${bot.symbol}</td>
-                    <td>${trades}</td>
-                    <td class="${parseInt(wr) >= 50 ? 'positive' : 'negative'}">${wr}%</td>
-                    <td class="${pnl >= 0 ? 'positive' : 'negative'}">
-                        ${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)}
-                    </td>
-                </tr>
-            `;
-        }).join('');
+    _spark(trades) {
+        const pts = [];
+        let eq = 0;
+        (trades || []).forEach(t => {
+            if (typeof t.pnl === 'number') {
+                eq += t.pnl;
+                pts.push(eq);
+            }
+        });
+        if (pts.length < 2) return '<span class="spark-empty">Sin curva todavía</span>';
+        const min = Math.min(...pts, 0);
+        const max = Math.max(...pts, 0);
+        const span = max - min || 1;
+        const d = pts.map((v, i) => {
+            const x = (i / (pts.length - 1)) * 120;
+            const y = 28 - ((v - min) / span) * 26;
+            return `${x.toFixed(1)},${y.toFixed(1)}`;
+        }).join(' ');
+        const up = pts[pts.length - 1] >= 0;
+        return `<svg class="spark ${up ? 'up' : 'down'}" viewBox="0 0 120 32" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="1.6" points="${d}"/></svg>`;
+    },
 
+    _botCard(bot) {
+        const pnl = bot.stats?.totalPnl || 0;
+        const trades = bot.stats?.trades || 0;
+        const wr = trades > 0 ? Math.round((bot.stats.wins / trades) * 100) : null;
+        const learned = bot.learned || {};
+        const conf = learned.optimalConfidence != null ? `≥${learned.optimalConfidence}%` : 'todavía no';
+        const tpsl = learned.optimalTPSL
+            ? `Tope ${learned.optimalTPSL.slMult}x · Objetivo ${learned.optimalTPSL.tpMult}x`
+            : 'Los del análisis';
+        const note = bot.lastNote || (trades ? 'Operó, pero no dejó una nota reciente' : 'Todavía no operó');
         return `
-            <div class="cockpit-card cockpit-card-full">
-                <div class="cockpit-card-header">Bot Performance</div>
-                <table class="cockpit-table">
-                    <thead>
-                        <tr>
-                            <th>Bot</th>
-                            <th>Symbol</th>
-                            <th>Trades</th>
-                            <th>Win Rate</th>
-                            <th>P&L</th>
-                        </tr>
-                    </thead>
-                    <tbody>${rows}</tbody>
-                </table>
-            </div>
+            <article class="bot-learn-card">
+                <header>
+                    <strong>${bot.name}</strong>
+                    <span>${bot.symbol} · ${bot.status === 'running' ? 'andando' : 'quieto'}</span>
+                </header>
+                ${this._spark(bot.trades)}
+                <dl>
+                    <div><dt>Aciertos</dt><dd>${wr == null ? '—' : wr + '%'}</dd></div>
+                    <div><dt>Resultado</dt><dd class="${pnl >= 0 ? 'positive' : 'negative'}">${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)}</dd></div>
+                    <div><dt>Operaciones</dt><dd>${trades}</dd></div>
+                    <div><dt>Confianza aprendida</dt><dd>${conf}</dd></div>
+                    <div><dt>Objetivo y tope</dt><dd>${tpsl}</dd></div>
+                </dl>
+                <p>${note}</p>
+            </article>
         `;
     },
 
@@ -265,7 +273,7 @@ const Dashboard = {
                 <tr>
                     <td>${time}</td>
                     <td>${t.symbol}</td>
-                    <td class="${t.direction === 'LONG' ? 'positive' : 'negative'}">${t.direction}</td>
+                    <td class="${t.direction === 'LONG' ? 'positive' : 'negative'}">${t.direction === 'LONG' ? 'Largo' : 'Corto'}</td>
                     <td class="${t.pnl >= 0 ? 'positive' : 'negative'}">
                         ${t.pnl >= 0 ? '+' : ''}$${t.pnl.toFixed(2)}
                     </td>
@@ -275,14 +283,14 @@ const Dashboard = {
 
         return `
             <div class="cockpit-card cockpit-card-full">
-                <div class="cockpit-card-header">Recent Trades</div>
+                <div class="cockpit-card-header">Últimas operaciones</div>
                 <table class="cockpit-table">
                     <thead>
                         <tr>
-                            <th>Time</th>
-                            <th>Symbol</th>
-                            <th>Direction</th>
-                            <th>P&L</th>
+                            <th>Hora</th>
+                            <th>Par</th>
+                            <th>Lado</th>
+                            <th>Resultado</th>
                         </tr>
                     </thead>
                     <tbody>${rows}</tbody>
@@ -372,10 +380,10 @@ const Dashboard = {
         let riskStatus = 'good', riskStatusText = 'Normal';
         if (rm && rm._paused) {
             riskStatus = 'bad';
-            riskStatusText = 'Paused';
+            riskStatusText = 'En pausa';
         } else if (maxDD > 10) {
             riskStatus = 'warning';
-            riskStatusText = 'High DD';
+            riskStatusText = 'Caída alta';
         }
 
         return {

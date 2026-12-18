@@ -7,7 +7,7 @@ const CONFIG = {
 
     // App Info
     APP_NAME: 'TheRealShortShady',
-    VERSION: '4.2.0',
+    VERSION: '4.5.0',
 
     // API Endpoints
     API: {
@@ -66,10 +66,10 @@ const CONFIG = {
 
     // Trading Modes (R:R corregido para ser >= 1.5:1)
     MODES: {
-        scalping: { name: 'Scalping',  tf: '1m',  lev: 50, risk: 1, tp: 1.2, sl: 0.6, desc: 'Entradas rápidas, 1-5 min' },
-        intraday: { name: 'Intraday',  tf: '15m', lev: 35, risk: 2, tp: 2.5, sl: 1.2, desc: 'Operaciones de horas' },
-        swing:    { name: 'Swing',     tf: '1h',  lev: 20, risk: 2, tp: 4.0, sl: 2.0, desc: 'Operaciones de días' },
-        position: { name: 'Position',  tf: '1d',  lev: 10, risk: 3, tp: 6.0, sl: 3.0, desc: 'Operaciones de semanas' },
+        scalping: { name: 'Minutos',  tf: '1m',  lev: 10, risk: 1, tp: 1.2, sl: 0.6, desc: 'Entradas de 1 a 5 minutos' },
+        intraday: { name: 'Intradía',  tf: '15m', lev: 10, risk: 2, tp: 2.5, sl: 1.2, desc: 'Operaciones de horas' },
+        swing:    { name: 'Días',     tf: '1h',  lev: 10, risk: 2, tp: 4.0, sl: 2.0, desc: 'Operaciones de días' },
+        position: { name: 'Posición',  tf: '1d',  lev: 10, risk: 3, tp: 6.0, sl: 3.0, desc: 'Operaciones de semanas' },
     },
 
     // Timeframes disponibles
@@ -88,7 +88,7 @@ const CONFIG = {
         red: '#f43f5e',
         yellow: '#f0c648',
         orange: '#f09848',
-        purple: '#b07aff',
+        purple: '#3d6fad',
     },
 
     // Local Storage Keys
@@ -111,7 +111,7 @@ const CONFIG = {
             wick: '#555555',
             ema9: '#5ebbff',
             ema21: '#f09848',
-            ema50: '#b07aff',
+            ema50: '#3d6fad',
             volume: 'rgba(0, 212, 255, 0.08)',
             tp: '#10b981',
             sl: '#f43f5e',

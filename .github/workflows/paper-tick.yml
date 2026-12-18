@@ -1,0 +1,16 @@
+name: paper-tick
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask the production paper runner to check the closed candle
+        run: |
+          curl --fail-with-body --silent --show-error \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${TICK_URL:-https://test-push.vercel.app}/api/tick"
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}

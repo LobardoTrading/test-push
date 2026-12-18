@@ -19,7 +19,7 @@ const LearningEngine = {
     // CONFIGURATION
     // ═══════════════════════════════════════
 
-    _MIN_TRADES: 10,           // Minimum trades to start learning (was 5)
+    _MIN_TRADES: 20,           // Don't filter entries before this many closed trades
     _MIN_SIGNIFICANT: 25,      // Minimum for statistical significance
     _HALF_LIFE_DAYS: 30,       // Exponential decay half-life
     _SIGNIFICANCE_LEVEL: 0.05, // p-value threshold (95% confidence)
@@ -30,14 +30,151 @@ const LearningEngine = {
     _cache: {},                // Cache computed patterns
 
     init() {
-        console.log('🧠 LearningEngine v4.4 initialized (statistical mode)');
+        this._restoreRuntime();
+        console.log('🧠 LearningEngine v4.5 initialized (statistical mode + cloud)');
+        this._hydrateKnowledgeFromDB();
+    },
+
+    /** Reuse the latest IndexedDB retrain if the bot object has no learned weights yet. */
+    async _hydrateKnowledgeFromDB() {
+        if (typeof TradeDB === 'undefined' || !TradeDB.getBotKnowledge) return;
+        try {
+            await TradeDB.init();
+            const bots = JSON.parse(localStorage.getItem('tp_lab_bots') || '[]');
+            for (const bot of bots) {
+                if (!bot || !bot.id || (bot.learned && bot.learned.retrainedAt)) continue;
+                const saved = await TradeDB.getBotKnowledge(bot.id);
+                if (!saved || typeof saved !== 'object') continue;
+                if (typeof Lab !== 'undefined' && Lab._updateBot) {
+                    Lab._updateBot(bot.id, { learned: saved });
+                }
+                if (saved.tradesCount && this._lastRetrain[bot.id] == null) {
+                    this._lastRetrain[bot.id] = saved.tradesCount;
+                }
+            }
+        } catch (e) {
+            console.warn('LearningEngine: could not read TradeDB knowledge', e);
+        }
+    },
+
+    _restoreRuntime() {
+        try {
+            const saved = JSON.parse(localStorage.getItem('tp_learning_runtime') || '{}');
+            if (saved.lastRetrain) this._lastRetrain = saved.lastRetrain;
+            if (saved.stats) this._stats = { ...this._stats, ...saved.stats };
+            if (Array.isArray(saved.predictions)) this._predictions = saved.predictions;
+        } catch (e) {}
+        try {
+            const bots = JSON.parse(localStorage.getItem('tp_lab_bots') || '[]');
+            bots.forEach(bot => {
+                if (bot.learned && bot.learned.tradesCount && this._lastRetrain[bot.id] == null) {
+                    this._lastRetrain[bot.id] = bot.learned.tradesCount;
+                }
+            });
+        } catch (e) {}
+    },
+
+    _persistRuntime() {
+        try {
+            localStorage.setItem('tp_learning_runtime', JSON.stringify({
+                lastRetrain: this._lastRetrain,
+                stats: this._stats,
+                predictions: (this._predictions || []).slice(-200),
+                savedAt: new Date().toISOString(),
+            }));
+        } catch (e) {}
+        if (typeof CloudSync !== 'undefined') CloudSync.markDirty('learning');
+    },
+
+    _chronological(items) {
+        return items.map((item, index) => ({ item, index })).sort((a, b) => {
+            const ta = Date.parse(a.item.timestamp || a.item.closedAt || '') || 0;
+            const tb = Date.parse(b.item.timestamp || b.item.closedAt || '') || 0;
+            if (ta !== tb) return ta - tb;
+            return a.index - b.index;
+        }).map(row => row.item);
+    },
+
+    _storedConfidence(bot) {
+        const value = bot && bot.learned ? bot.learned.optimalConfidence : null;
+        return typeof value === 'number' ? value : null;
+    },
+
+    _patternSnapshot(bot) {
+        const knowledge = (bot && bot.knowledge) || [];
+        const byDirection = {};
+        const zones = {
+            low: { n: 0, wins: 0 },
+            mid: { n: 0, wins: 0 },
+            high: { n: 0, wins: 0 },
+        };
+        knowledge.forEach(k => {
+            const dir = k.direction || '?';
+            if (!byDirection[dir]) byDirection[dir] = { n: 0, wins: 0 };
+            byDirection[dir].n++;
+            const win = k.type === 'success' || (k.pnl || 0) > 0;
+            if (win) byDirection[dir].wins++;
+            const zone = (k.confidence || 0) >= 80 ? 'high' : (k.confidence || 0) >= 65 ? 'mid' : 'low';
+            zones[zone].n++;
+            if (win) zones[zone].wins++;
+        });
+        return { sampleSize: knowledge.length, byDirection, byConfidenceZone: zones };
+    },
+
+    /** Called after a bot closes a paper trade so weights update without waiting for the next entry. */
+    noteClosedTrade(bot) {
+        if (!bot) return;
+        const last = (bot.trades || [])[bot.trades.length - 1];
+        if (last && typeof last.pnl === 'number') {
+            this.trackOutcome(false, last.pnl > 0 ? 'win' : 'loss');
+        }
+        this._maybeRetrain(bot);
+        this._persistRuntime();
+    },
+
+    /** Manual paper closes. Separate from bot noteClosedTrade so stats are not double-counted. */
+    noteManualTrade(trade) {
+        if (!trade || typeof trade.pnl !== 'number') return;
+        this.trackOutcome(false, trade.pnl > 0 ? 'win' : 'loss');
+    },
+
+    /** Prediction accuracy from Trading._verifyPrediction. */
+    recordPrediction(accuracy) {
+        if (!accuracy) return;
+        if (!Array.isArray(this._predictions)) this._predictions = [];
+        this._predictions.push({
+            symbol: accuracy.symbol,
+            direction: accuracy.direction,
+            success: !!accuracy.success,
+            moveAccuracy: accuracy.moveAccuracy,
+            at: accuracy.verifiedAt || new Date().toISOString(),
+        });
+        if (this._predictions.length > 200) this._predictions.splice(0, this._predictions.length - 200);
+        this._persistRuntime();
+    },
+
+    getStats() {
+        const s = this._stats || { blocked: 0, blockedWouldLose: 0, allowed: 0, allowedWon: 0 };
+        const preds = this._predictions || [];
+        const correct = preds.filter(p => p.success).length;
+        return {
+            blocked: s.blocked,
+            blockedWouldLose: s.blockedWouldLose,
+            allowed: s.allowed,
+            allowedWon: s.allowedWon,
+            totalTrades: s.allowed,
+            winRate: s.allowed > 0 ? s.allowedWon / s.allowed : null,
+            predictions: preds.length,
+            predictionAccuracy: preds.length ? correct / preds.length : null,
+            effectiveness: this.getEffectiveness(),
+        };
     },
 
     // ═══════════════════════════════════════
     // MAIN ENTRY: ¿Debería entrar este bot?
     // ═══════════════════════════════════════
 
-    async evaluate(bot, result) {
+    evaluate(bot, result) {
         const trades = bot.trades || [];
 
         // Not enough data to learn
@@ -72,7 +209,11 @@ const LearningEngine = {
 
         // If any check blocks with statistical significance, return the reason
         const blocked = checks.find(c => !c.allowed && c.significant);
-        if (blocked) return blocked;
+        if (blocked) {
+            this._stats.blocked++;
+            this._saveEffectivenessStats();
+            return blocked;
+        }
 
         // Calculate total confidence boost (weighted by significance)
         let totalBoost = 0;
@@ -480,26 +621,26 @@ const LearningEngine = {
      * Returns threshold only if it's statistically robust.
      */
     getOptimalConfidence(bot) {
-        const knowledge = bot.knowledge || [];
-        if (knowledge.length < 20) return null; // Need more data for CV
+        const knowledge = this._chronological(bot.knowledge || []);
+        if (knowledge.length < 20) return this._storedConfidence(bot);
 
         const thresholds = [50, 55, 60, 65, 70, 75, 80];
         const results = {};
 
-        // Initialize results
         for (const th of thresholds) {
             results[th] = { trainScores: [], testScores: [], counts: [] };
         }
 
-        // K-fold cross-validation
-        const foldSize = Math.floor(knowledge.length / this._CV_FOLDS);
+        // Walk-forward: train only on older lessons, test the next block.
+        // A random or two-sided split would let later wins pick the threshold.
+        const foldSize = Math.floor(knowledge.length / (this._CV_FOLDS + 1));
+        if (foldSize < 1) return this._storedConfidence(bot);
 
         for (let fold = 0; fold < this._CV_FOLDS; fold++) {
-            const testStart = fold * foldSize;
-            const testEnd = testStart + foldSize;
-
-            const trainSet = [...knowledge.slice(0, testStart), ...knowledge.slice(testEnd)];
-            const testSet = knowledge.slice(testStart, testEnd);
+            const trainEnd = foldSize * (fold + 1);
+            const testEnd = Math.min(knowledge.length, trainEnd + foldSize);
+            const trainSet = knowledge.slice(0, trainEnd);
+            const testSet = knowledge.slice(trainEnd, testEnd);
 
             for (const th of thresholds) {
                 // Train: find WR for this threshold
@@ -554,7 +695,7 @@ const LearningEngine = {
             return bestThreshold;
         }
 
-        return null;
+        return this._storedConfidence(bot);
     },
 
     // ═══════════════════════════════════════
@@ -572,24 +713,29 @@ const LearningEngine = {
     },
 
     _retrain(bot) {
-        // Clear cached patterns
         delete this._cache[bot.id];
 
-        // Recalculate optimal threshold
         const optConf = this.getOptimalConfidence(bot);
-
-        // Recalculate optimal TP/SL
         const optTPSL = this.getOptimalTPSL(bot);
+        const learned = {
+            optimalConfidence: optConf,
+            optimalTPSL: optTPSL,
+            patternWeights: this._patternSnapshot(bot),
+            retrainedAt: new Date().toISOString(),
+            tradesCount: (bot.trades || []).length,
+            knowledgeCount: (bot.knowledge || []).length,
+        };
+        this._lastRetrain[bot.id] = (bot.trades || []).length;
 
-        // Save to DB if available
-        if (typeof TradeDB !== 'undefined') {
-            TradeDB.saveBotKnowledge(bot.id, {
-                optimalConfidence: optConf,
-                optimalTPSL: optTPSL,
-                retrainedAt: new Date().toISOString(),
-                tradesCount: (bot.trades || []).length
-            }).catch(e => console.warn('Failed to save bot knowledge:', e));
+        if (typeof Lab !== 'undefined' && Lab._updateBot) {
+            Lab._updateBot(bot.id, { learned });
         }
+        if (typeof TradeDB !== 'undefined') {
+            TradeDB.saveBotKnowledge(bot.id, learned)
+                .catch(e => console.warn('Failed to save bot knowledge:', e));
+        }
+        if (typeof CloudSync !== 'undefined') CloudSync.queueSnapshot(bot.id, learned);
+        this._persistRuntime();
 
         console.log(`🧠 ${bot.name}: Retrained on ${(bot.trades || []).length} trades`);
     },
@@ -602,7 +748,7 @@ const LearningEngine = {
         const knowledge = bot.knowledge || [];
         const withATR = knowledge.filter(k => k.entryATRPct > 0 && k.slMult > 0);
 
-        if (withATR.length < 15) return null; // Need more data
+        if (withATR.length < 15) return (bot.learned && bot.learned.optimalTPSL) || null;
 
         // Apply time decay
         const weighted = this._applyTimeDecay(withATR, 'timestamp');
@@ -644,7 +790,7 @@ const LearningEngine = {
             }
         }
 
-        if (!bestSlMult) return null;
+        if (!bestSlMult) return (bot.learned && bot.learned.optimalTPSL) || null;
 
         // TP mult = minimum 2x SL (maintain good R:R)
         const tpMult = Math.max(bestSlMult * 2, bestSlMult + 1.5);
@@ -668,13 +814,11 @@ const LearningEngine = {
             if (tradeResult === 'win') this._stats.allowedWon++;
         }
 
-        // Save stats periodically
-        if ((this._stats.blocked + this._stats.allowed) % 20 === 0) {
-            this._saveEffectivenessStats();
-        }
+        this._saveEffectivenessStats();
     },
 
     _saveEffectivenessStats() {
+        this._persistRuntime();
         if (typeof TradeDB !== 'undefined') {
             TradeDB.saveMetrics('learning_effectiveness', this._stats)
                 .catch(e => console.warn('Failed to save effectiveness stats:', e));

@@ -123,18 +123,9 @@ const Utils = {
         if (this._toastContainer) return;
         this._toastContainer = document.createElement('div');
         this._toastContainer.id = 'toast-container';
-        this._toastContainer.style.cssText = `
-            position: fixed;
-            top: 70px;
-            right: 16px;
-            z-index: 9999;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            pointer-events: none;
-            max-width: 420px;
-        `;
-        document.body.appendChild(this._toastContainer);
+        this._toastContainer.className = 'toast-container';
+        const slot = document.getElementById('toastSlot');
+        (slot || document.body).appendChild(this._toastContainer);
     },
 
     /** Show toast notification */
@@ -145,7 +136,14 @@ const Utils = {
     _lastNotifTime: 0,
 
     showNotification(message, type = 'info', duration = 5000) {
-        // Deduplicate: skip if same message is already queued or visible
+        message = String(message == null ? '' : message)
+            .replace(/\s*\(\d+\s*G[^)]*\)/gi, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+        if (!message) return;
+        this._initToastContainer();
+        const visible = [...(this._toastContainer?.children || [])].some((el) => (el.textContent || '').trim() === message);
+        if (visible) return;
         if (this._notifQueue.some(n => n.message === message)) return;
 
         this._notifQueue.push({ message, type, duration });
@@ -249,7 +247,7 @@ const Utils = {
         });
 
         // Sonido sutil para trades (max 1 beep per second to avoid audio overload)
-        if ((type === 'success' || type === 'error') && Date.now() - (this._lastBeepTime || 0) > 1000) {
+        if (this._soundArmed && (type === 'success' || type === 'error') && Date.now() - (this._lastBeepTime || 0) > 1000) {
             this._playBeep(type === 'success' ? 800 : 400, 80);
             this._lastBeepTime = Date.now();
         }

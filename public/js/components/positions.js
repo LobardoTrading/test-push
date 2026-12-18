@@ -110,10 +110,15 @@ const Positions = {
         const distToSl = this._calcDist(price, pos.sl, pos.direction, 'sl');
         const liqDist = this._calcLiqDist(pos, price);
 
-        // Urgency indicators
-        const isNearTp = Math.abs(distToTp) < 1;
-        const isNearSl = Math.abs(distToSl) < 1;
-        const isNearLiq = liqDist < 5;
+        // Warn only after price has covered most of the planned distance.
+        // A tight stop (under 1%) or 20x liquidation (~5% away) is not "near" at entry.
+        const slNow = parseFloat(distToSl);
+        const tpNow = parseFloat(distToTp);
+        const plannedSl = pos.entry > 0 ? Math.abs(pos.sl - pos.entry) / pos.entry * 100 : slNow;
+        const plannedTp = pos.entry > 0 ? Math.abs(pos.tp - pos.entry) / pos.entry * 100 : tpNow;
+        const isNearTp = plannedTp > 0 && tpNow < plannedTp * 0.3;
+        const isNearSl = plannedSl > 0 && slNow < plannedSl * 0.3;
+        const isNearLiq = liqDist < 1.5;
 
         return `
             <div class="pos-card ${pnlClass}" data-id="${pos.id}" onclick="Positions.select('${pos.id}')">
@@ -143,15 +148,15 @@ const Positions = {
                         <div class="pos-card-progress-current" style="left: ${progress}%"></div>
                     </div>
                     <div class="pos-card-progress-labels">
-                        <span class="pos-card-sl-label">SL ${distToSl}%</span>
-                        <span class="pos-card-tp-label">TP ${distToTp}%</span>
+                        <span class="pos-card-sl-label">Tope ${distToSl}%</span>
+                        <span class="pos-card-tp-label">Objetivo ${distToTp}%</span>
                     </div>
                 </div>
 
                 <!-- Quick Stats Grid -->
                 <div class="pos-card-stats">
                     <div class="pos-card-stat">
-                        <span class="pos-card-stat-label">Entry</span>
+                        <span class="pos-card-stat-label">Entrada</span>
                         <span class="pos-card-stat-value">$${Utils.formatPrice(pos.entry)}</span>
                     </div>
                     <div class="pos-card-stat">
@@ -169,12 +174,12 @@ const Positions = {
                 </div>
 
                 <!-- Alerts -->
-                ${isNearTp ? '<div class="pos-card-alert success">Cerca del TP</div>' : ''}
-                ${isNearSl ? '<div class="pos-card-alert danger">Cerca del SL</div>' : ''}
+                ${isNearTp ? '<div class="pos-card-alert success">Cerca del objetivo</div>' : ''}
+                ${isNearSl ? '<div class="pos-card-alert danger">Cerca del tope</div>' : ''}
                 ${isNearLiq ? '<div class="pos-card-alert danger">Liquidación próxima</div>' : ''}
 
                 <!-- Expand hint -->
-                <div class="pos-card-expand-hint">Click para ver detalles completos</div>
+                <div class="pos-card-expand-hint">Clic para ver el detalle</div>
             </div>
         `;
     },
@@ -236,20 +241,20 @@ const Positions = {
                         <div class="pos-detail-progress-zone tp"></div>
                         <div class="pos-detail-progress-bar ${pnlClass}" id="bar-detail-${pos.id}" style="width: ${progress}%"></div>
                         <div class="pos-detail-progress-marker entry" style="left: ${this._calcEntryPos(pos)}%">
-                            <span class="marker-label">Entry</span>
+                            <span class="marker-label">Entrada</span>
                         </div>
                         <div class="pos-detail-progress-marker current" style="left: ${progress}%">
-                            <span class="marker-label">Now</span>
+                            <span class="marker-label">Ahora</span>
                         </div>
                     </div>
                     <div class="pos-detail-progress-endpoints">
                         <div class="endpoint sl">
-                            <span class="endpoint-label">Stop Loss</span>
+                            <span class="endpoint-label">Tope</span>
                             <span class="endpoint-value">$${Utils.formatPrice(pos.sl)}</span>
                             <span class="endpoint-dist">${data.distToSl}% away</span>
                         </div>
                         <div class="endpoint tp">
-                            <span class="endpoint-label">Take Profit</span>
+                            <span class="endpoint-label">Objetivo</span>
                             <span class="endpoint-value">$${Utils.formatPrice(pos.tp)}</span>
                             <span class="endpoint-dist">${data.distToTp}% away</span>
                         </div>
@@ -272,7 +277,7 @@ const Positions = {
                     <span class="pos-detail-liq-icon">⚠</span>
                     <span class="pos-detail-liq-label">Liquidación:</span>
                     <span class="pos-detail-liq-value">$${Utils.formatPrice(pos.liq)}</span>
-                    <span class="pos-detail-liq-dist">(${data.liqDist.toFixed(1)}% away)</span>
+                    <span class="pos-detail-liq-dist">(a ${data.liqDist.toFixed(1).replace('.', ',')}%)</span>
                     ${data.liqDist < 5 ? '<span class="pos-detail-liq-alert">PELIGRO</span>' : ''}
                 </div>
             </div>
@@ -312,7 +317,7 @@ const Positions = {
         return `
             <div class="pos-grid-4">
                 <div class="pos-metric">
-                    <span class="pos-metric-label">Entry</span>
+                    <span class="pos-metric-label">Entrada</span>
                     <span class="pos-metric-value">$${Utils.formatPrice(pos.entry)}</span>
                 </div>
                 <div class="pos-metric">
@@ -323,12 +328,12 @@ const Positions = {
                     </span>
                 </div>
                 <div class="pos-metric success">
-                    <span class="pos-metric-label">Take Profit</span>
+                    <span class="pos-metric-label">Objetivo</span>
                     <span class="pos-metric-value">$${Utils.formatPrice(pos.tp)}</span>
                     <span class="pos-metric-sub">+${data.tpPct}% desde entry</span>
                 </div>
                 <div class="pos-metric danger">
-                    <span class="pos-metric-label">Stop Loss</span>
+                    <span class="pos-metric-label">Tope</span>
                     <span class="pos-metric-value">$${Utils.formatPrice(pos.sl)}</span>
                     <span class="pos-metric-sub">-${data.slPct}% desde entry</span>
                 </div>
@@ -359,7 +364,7 @@ const Positions = {
                     <span class="pos-metric-value">${Utils.formatCurrency(pos.size)}</span>
                 </div>
                 <div class="pos-metric">
-                    <span class="pos-metric-label">Leverage</span>
+                    <span class="pos-metric-label">Apalancamiento</span>
                     <span class="pos-metric-value ${pos.leverage > 50 ? 'danger' : pos.leverage > 20 ? 'warning' : ''}">${pos.leverage}x</span>
                 </div>
                 <div class="pos-metric">
@@ -369,7 +374,7 @@ const Positions = {
             </div>
             <div class="pos-grid-4 mt">
                 <div class="pos-metric">
-                    <span class="pos-metric-label">Fee Entry</span>
+                    <span class="pos-metric-label">Comisión de entrada</span>
                     <span class="pos-metric-value subtle">${Utils.formatCurrency(pos.fee)}</span>
                 </div>
                 <div class="pos-metric">
@@ -377,22 +382,22 @@ const Positions = {
                     <span class="pos-metric-value subtle">${Utils.formatCurrency(pos.fee)}</span>
                 </div>
                 <div class="pos-metric">
-                    <span class="pos-metric-label">Total Fees</span>
+                    <span class="pos-metric-label">Comisiones</span>
                     <span class="pos-metric-value danger">${Utils.formatCurrency(data.totalFees)}</span>
                     <span class="pos-metric-sub">${data.feeImpact}% del margen</span>
                 </div>
                 <div class="pos-metric">
-                    <span class="pos-metric-label">Breakeven</span>
+                    <span class="pos-metric-label">Equilibrio</span>
                     <span class="pos-metric-value">$${Utils.formatPrice(data.breakeven)}</span>
                 </div>
             </div>
             <div class="pos-grid-2 mt">
                 <div class="pos-metric danger-bg">
-                    <span class="pos-metric-label">Max Pérdida Posible</span>
+                    <span class="pos-metric-label">Pérdida máxima</span>
                     <span class="pos-metric-value">${Utils.formatCurrency(data.maxLoss)}</span>
                 </div>
                 <div class="pos-metric">
-                    <span class="pos-metric-label">% Balance en Riesgo</span>
+                    <span class="pos-metric-label">Capital en riesgo</span>
                     <span class="pos-metric-value ${data.riskPct > 5 ? 'danger' : ''}">${data.riskPct}%</span>
                 </div>
             </div>
@@ -405,23 +410,23 @@ const Positions = {
                 <div class="pos-scenario success">
                     <div class="pos-scenario-header">
                         <span class="pos-scenario-icon">✓</span>
-                        <span class="pos-scenario-title">Si toca Take Profit</span>
+                        <span class="pos-scenario-title">Si toca el objetivo</span>
                     </div>
                     <div class="pos-scenario-pnl">${Utils.formatPnL(data.pnlAtTp)}</div>
-                    <div class="pos-scenario-roi">+${data.roiAtTp}% ROI</div>
+                    <div class="pos-scenario-roi">+${data.roiAtTp}% sobre el margen</div>
                     <div class="pos-scenario-new-balance">
-                        Balance: ${Utils.formatCurrency(State.balance + pos.margin + data.pnlAtTp)}
+                        Capital: ${Utils.formatCurrency(State.balance + pos.margin + data.pnlAtTp)}
                     </div>
                 </div>
                 <div class="pos-scenario danger">
                     <div class="pos-scenario-header">
                         <span class="pos-scenario-icon">✗</span>
-                        <span class="pos-scenario-title">Si toca Stop Loss</span>
+                        <span class="pos-scenario-title">Si toca el tope</span>
                     </div>
                     <div class="pos-scenario-pnl">${Utils.formatPnL(data.pnlAtSl)}</div>
-                    <div class="pos-scenario-roi">${data.roiAtSl}% ROI</div>
+                    <div class="pos-scenario-roi">${data.roiAtSl}% sobre el margen</div>
                     <div class="pos-scenario-new-balance">
-                        Balance: ${Utils.formatCurrency(State.balance + pos.margin + data.pnlAtSl)}
+                        Capital: ${Utils.formatCurrency(State.balance + pos.margin + data.pnlAtSl)}
                     </div>
                 </div>
             </div>
@@ -445,12 +450,12 @@ const Positions = {
                     <span class="pos-metric-value highlight" id="dur-detail-${pos.id}">${data.duration}</span>
                 </div>
                 <div class="pos-metric">
-                    <span class="pos-metric-label">Cierre Estimado</span>
+                    <span class="pos-metric-label">Cierre</span>
                     <span class="pos-metric-value">${data.estCloseTime}</span>
                     <span class="pos-metric-sub">${data.estRemaining}</span>
                 </div>
                 <div class="pos-metric">
-                    <span class="pos-metric-label">Timeframe</span>
+                    <span class="pos-metric-label">Marco</span>
                     <span class="pos-metric-value">${pos.timeframe || State.timeframe}</span>
                 </div>
             </div>
@@ -478,15 +483,15 @@ const Positions = {
                 </div>
                 <div class="pos-metric">
                     <span class="pos-metric-label">Decisión</span>
-                    <span class="pos-metric-value success">ENTER</span>
+                    <span class="pos-metric-value success">Entrar</span>
                 </div>
                 <div class="pos-metric">
                     <span class="pos-metric-label">Origen</span>
-                    <span class="pos-metric-value">${pos.source === 'watcher' ? '🤖 Auto-Watcher' : '👤 Manual'}</span>
+                    <span class="pos-metric-value">${pos.source === 'watcher' ? 'Vigilancia' : 'Manual'}</span>
                 </div>
                 <div class="pos-metric">
-                    <span class="pos-metric-label">TP/SL Mode</span>
-                    <span class="pos-metric-value">${pos.tpSlMode === 'manual' ? 'Manual' : 'Auto'}</span>
+                    <span class="pos-metric-label">Objetivo y tope</span>
+                    <span class="pos-metric-value">${pos.tpSlMode === 'manual' ? 'A mano' : 'Automático'}</span>
                 </div>
             </div>
             ${pos.botSummary ? `
@@ -538,7 +543,7 @@ const Positions = {
         return `
             <div class="pos-bots-consensus ${consensusClass}">
                 <span class="pos-bots-consensus-label">Consenso actual:</span>
-                <span class="pos-bots-consensus-value">${masterBotsStatus.consensusPercent}% ${consensus === 'bullish' ? 'LONG' : consensus === 'bearish' ? 'SHORT' : 'NEUTRAL'}</span>
+                <span class="pos-bots-consensus-value">${masterBotsStatus.consensusPercent}% ${consensus === 'bullish' ? 'Largo' : consensus === 'bearish' ? 'Corto' : 'Neutro'}</span>
             </div>
             <div class="pos-bots-grid">
                 ${botsHtml}
@@ -557,7 +562,7 @@ const Positions = {
                     <span class="pos-metric-value ${data.rsi > 70 ? 'danger' : data.rsi < 30 ? 'success' : ''}">${data.rsi?.toFixed(1) || '—'}</span>
                 </div>
                 <div class="pos-metric">
-                    <span class="pos-metric-label">EMA Trend</span>
+                    <span class="pos-metric-label">Tendencia</span>
                     <span class="pos-metric-value ${data.emaTrend === 'bullish' ? 'success' : data.emaTrend === 'bearish' ? 'danger' : ''}">${data.emaTrend || '—'}</span>
                 </div>
                 <div class="pos-metric">
@@ -584,7 +589,7 @@ const Positions = {
         if (!data.history.hasTrades) {
             return `
                 <div class="pos-history-empty">
-                    Primera vez tradeando ${pos.symbol}
+                    Primera vez en ${pos.symbol}
                 </div>
             `;
         }
@@ -592,15 +597,15 @@ const Positions = {
         return `
             <div class="pos-grid-4">
                 <div class="pos-metric">
-                    <span class="pos-metric-label">Trades</span>
+                    <span class="pos-metric-label">Operaciones</span>
                     <span class="pos-metric-value">${data.history.trades}</span>
                 </div>
                 <div class="pos-metric">
-                    <span class="pos-metric-label">Win Rate</span>
+                    <span class="pos-metric-label">Aciertos</span>
                     <span class="pos-metric-value ${data.history.winRate >= 50 ? 'success' : 'danger'}">${data.history.winRate}%</span>
                 </div>
                 <div class="pos-metric">
-                    <span class="pos-metric-label">Total P&L</span>
+                    <span class="pos-metric-label">Resultado</span>
                     <span class="pos-metric-value ${data.history.totalPnl >= 0 ? 'success' : 'danger'}">${Utils.formatPnL(data.history.totalPnl)}</span>
                 </div>
                 <div class="pos-metric">
@@ -692,6 +697,10 @@ const Positions = {
             history,
             confClass,
         };
+    },
+
+    calculatePnL(pos, currentPrice) {
+        return this._calcPnL(pos, currentPrice);
     },
 
     _calcPnL(pos, currentPrice) {
@@ -803,7 +812,7 @@ const Positions = {
         const remaining = Math.max(1, estMinutes - elapsed * 0.3);
 
         const closeAt = new Date(Date.now() + remaining * 60000);
-        const time = closeAt.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+        const time = closeAt.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' });
 
         let remStr;
         if (remaining < 60) remStr = `~${Math.round(remaining)}m`;
@@ -839,7 +848,7 @@ const Positions = {
                 if (ema9s.length > 0 && ema21s.length > 0) {
                     const ema9 = ema9s[ema9s.length - 1];
                     const ema21 = ema21s[ema21s.length - 1];
-                    result.emaTrend = ema9 > ema21 ? 'Alcista' : ema9 < ema21 ? 'Bajista' : 'Neutral';
+                    result.emaTrend = ema9 > ema21 ? 'Alcista' : ema9 < ema21 ? 'Bajista' : 'Neutro';
                 }
 
                 // Volatility
@@ -978,17 +987,8 @@ const Positions = {
     },
 
     close(id) {
-        if (this._confirmingClose === id) {
-            this._confirmingClose = null;
-            this._selectedId = null;
-            Trading.closePosition(id, 'Manual');
-        } else {
-            this._confirmingClose = id;
-            Utils.showNotification('Click otra vez para confirmar cierre', 'warning', 3000);
-            setTimeout(() => {
-                if (this._confirmingClose === id) this._confirmingClose = null;
-            }, 3000);
-        }
+        this._selectedId = null;
+        Trading.closePosition(id, 'Manual');
     },
 
     subscribeToState() {

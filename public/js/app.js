@@ -16,6 +16,10 @@ const App = {
         try {
             this._showLoading(true);
 
+            if (typeof CloudSync !== 'undefined') {
+                await CloudSync.hydrate();
+            }
+
             const components = [
                 { name: 'EventFeed', module: typeof EventFeed !== 'undefined' ? EventFeed : null },
                 { name: 'RiskManager', module: typeof RiskManager !== 'undefined' ? RiskManager : null },
@@ -104,6 +108,7 @@ const App = {
                 }, 20000);
             }
 
+            document.addEventListener('pointerdown', () => { Utils._soundArmed = true; }, { once: true });
             this._bindGlobalEvents();
             this._bindKeyboardShortcuts();
             this._bindLeftTabs();
@@ -123,6 +128,20 @@ const App = {
             }
             // Risk Manager is now in Settings modal
             this._showLoading(false);
+            if (typeof CloudSync !== 'undefined') CloudSync.updateBadge();
+            if (typeof BacktestPanel !== 'undefined') BacktestPanel.init();
+            if (typeof CoinPanel !== 'undefined') CoinPanel.init();
+            const onboard = document.getElementById('onboarding');
+            const dismiss = document.getElementById('onboardingDismiss');
+            if (onboard && localStorage.getItem('tp_onboarding_off') === '1') onboard.hidden = true;
+            const retry = document.getElementById('marketRetry');
+            if (retry) retry.addEventListener('click', () => DataService.start());
+            if (dismiss && onboard) {
+                dismiss.addEventListener('click', () => {
+                    onboard.hidden = true;
+                    localStorage.setItem('tp_onboarding_off', '1');
+                });
+            }
 
             console.log('✅ Application initialized successfully');
             Utils.showNotification(`TheRealShortShady v${CONFIG.VERSION} listo`, 'success', 3000);
@@ -165,6 +184,7 @@ const App = {
 
         window.addEventListener('beforeunload', () => {
             State.saveImmediate();
+            if (typeof CloudSync !== 'undefined') CloudSync.flush();
         });
 
         window.addEventListener('unhandledrejection', (e) => {

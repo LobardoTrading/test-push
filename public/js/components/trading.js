@@ -5,6 +5,7 @@
 
 const Trading = {
 
+    side: 'SHORT',
     tpSlMode: 'auto',
     manualTp: null,
     manualSl: null,
@@ -41,14 +42,14 @@ const Trading = {
         const margin = c.marginMode === 'percent' ? balance * (c.marginPercent / 100) : Math.min(c.marginFixed, balance);
         const size = margin * c.leverage;
         const fee = size * (CONFIG.TRADING.FEE_RATE || 0.0004);
-        const liqPct = c.leverage > 0 ? (99.6 / c.leverage) : 0;
+        const liqPct = c.leverage > 0 ? Math.max(0, (1 / c.leverage - 0.004) * 100) : 0;
 
         container.innerHTML = `
             <div class="pcfg">
                 <div class="pcfg-row">
                     <div class="pcfg-group">
-                        <button class="pcfg-pill ${c.marginType === 'isolated' ? 'on' : ''}" onclick="Trading.setMarginType('isolated')">Isolated</button>
-                        <button class="pcfg-pill ${c.marginType === 'cross' ? 'on' : ''}" onclick="Trading.setMarginType('cross')">Cross</button>
+                        <button class="pcfg-pill ${c.marginType === 'isolated' ? 'on' : ''}" onclick="Trading.setMarginType('isolated')">Aislado</button>
+                        <button class="pcfg-pill ${c.marginType === 'cross' ? 'on' : ''}" onclick="Trading.setMarginType('cross')">Cruzado</button>
                     </div>
                     <div class="pcfg-sep"></div>
                     <div class="pcfg-group pcfg-lev">
@@ -71,18 +72,24 @@ const Trading = {
                     </div>
                     <div class="pcfg-sep"></div>
                     <div class="pcfg-group">
-                        <button class="pcfg-pill ${c.orderType === 'market' ? 'on' : ''}" onclick="Trading.setOrderType('market')">Mkt</button>
-                        <button class="pcfg-pill ${c.orderType === 'limit' ? 'on' : ''}" onclick="Trading.setOrderType('limit')">Lmt</button>
+                        <button class="pcfg-pill ${c.orderType === 'market' ? 'on' : ''}" onclick="Trading.setOrderType('market')">Mercado</button>
+                        <button class="pcfg-pill ${c.orderType === 'limit' ? 'on' : ''}" onclick="Trading.setOrderType('limit')">Límite</button>
                     </div>
                 </div>
                 <div class="pcfg-preview">
                     <span>Margen <b>${Utils.formatCurrency(margin)}</b></span>
-                    <span>Size <b>${Utils.formatCurrency(size)}</b></span>
-                    <span>Fee <b>${Utils.formatCurrency(fee)}</b></span>
-                    <span>Liq <b>~${liqPct.toFixed(1)}%</b></span>
+                    <span>Nocional <b>${Utils.formatCurrency(size)}</b></span>
+                    <span>Comisión <b>${Utils.formatCurrency(fee)}</b></span>
+                    <span>Liquidación <b>~${liqPct.toFixed(1).replace('.', ',')}%</b></span>
                 </div>
             </div>
         `;
+    },
+
+    showLiqDistance(val) {
+        const note = document.getElementById('orderLevNote');
+        if (!note || typeof Lab === 'undefined') return;
+        note.textContent = Lab.liqNote(val);
     },
 
     setLeverage(val) {
@@ -129,24 +136,18 @@ const Trading = {
 
         try {
             if (!State.candles || State.candles.length < 21) {
-                Utils.showNotification('Esperando datos de mercado...', 'warning');
+                Utils.showNotification('Esperando datos de mercado', 'warning');
                 return;
             }
 
-            // Get direction from indicators
-            const signal = Indicators.generateSignal(State.candles);
-            let direction = signal.direction;
-
-            if (direction === 'NEUTRAL') {
-                const closes = State.candles.map(c => c.c);
-                const ema9 = Indicators.ema(closes, 9);
-                const ema21 = Indicators.ema(closes, 21);
-                const rsiVal = Indicators.rsi(closes);
-
-                if (ema9 > ema21 && rsiVal < 65) direction = 'LONG';
-                else if (ema9 < ema21 && rsiVal > 35) direction = 'SHORT';
-                else direction = 'LONG'; // Default
-            }
+            // The side is chosen by the user. Default is SHORT.
+            // Repeating Analizar on the same closed candle must not flip it.
+            const signal = Indicators.generateSignal(
+                (typeof ClientAnalyzer !== 'undefined' && ClientAnalyzer._closedOnly)
+                    ? ClientAnalyzer._closedOnly(State.candles, State.timeframe)
+                    : State.candles
+            );
+            const direction = this.side === 'LONG' ? 'LONG' : 'SHORT';
 
             const modeConfig = State.getModeConfig();
             let result;
@@ -188,6 +189,15 @@ const Trading = {
 
             State.set('analysis', result);
 
+            const mini = document.getElementById('analysisResult');
+            if (mini) {
+                const conf = result.confidence != null ? `${Math.round(result.confidence)}%` : '';
+                const side = result.direction === 'SHORT' ? 'corto' : result.direction === 'LONG' ? 'largo' : '';
+                const verb = result.decision === 'ENTER' ? 'Entrar' : result.decision === 'WAIT' ? 'Esperar' : result.decision === 'CANCEL' ? 'No operar' : (result.decision || '');
+                mini.textContent = `${verb}${side ? ' en ' + side : ''}${conf ? ', ' + conf : ''}`.trim();
+            }
+            this._renderSignalStamp(result);
+
             // Render analysis panel
             if (typeof Analysis !== 'undefined' && Analysis.render) {
                 await Analysis.render(result);
@@ -204,7 +214,7 @@ const Trading = {
             if (result.decision === 'ENTER') {
                 this.enableButtons();
                 Utils.showNotification(
-                    `${result.direction === 'LONG' ? '▲' : '▼'} ${result.direction} - ${result.reason || 'Señal de entrada'}`,
+                    `${result.direction === 'LONG' ? 'Largo' : 'Corto'}. ${result.reason || 'Señal de entrada'}`,
                     'success'
                 );
             } else if (result.decision === 'WAIT') {
@@ -267,7 +277,7 @@ const Trading = {
         this._updateWatcherUI();
 
         Utils.showNotification(
-            `👁 Watcher activo en ${State.symbol} (${State.mode}) — Intervalo: ${interval / 1000}s`,
+            `Vigilancia activa en ${State.symbol} (${State.mode}). Cada ${interval / 1000} s`,
             'success'
         );
 
@@ -290,7 +300,7 @@ const Trading = {
 
         this._updateWatcherUI();
 
-        const msg = reason || `Watcher detenido después de ${cycles} checks`;
+        const msg = reason || `Vigilancia detenida después de ${cycles} revisiones`;
         Utils.showNotification(`⏹ ${msg}`, 'warning');
     },
 
@@ -302,7 +312,7 @@ const Trading = {
 
         // Safety: stop if symbol changed
         if (this._watcher.symbol !== State.symbol) {
-            this.stopWatcher('Watcher detenido: cambió el par');
+            this.stopWatcher('Vigilancia detenida: cambió el par');
             return;
         }
 
@@ -312,14 +322,14 @@ const Trading = {
         this._watcher.lastCheck = new Date().toISOString();
 
         if (this._watcherCycles >= this._watcherMaxCycles) {
-            this.stopWatcher(`Watcher detenido: máximo ${this._watcherMaxCycles} checks alcanzado`);
+            this.stopWatcher(`Vigilancia detenida: máximo de ${this._watcherMaxCycles} revisiones`);
             return;
         }
 
         // Safety: max positions reached
         const maxPos = State.maxPositions || CONFIG.TRADING.MAX_POSITIONS;
         if (State.positions.length >= maxPos) {
-            this.stopWatcher('Watcher detenido: máximo de posiciones alcanzado');
+            this.stopWatcher('Vigilancia detenida: máximo de posiciones');
             return;
         }
 
@@ -451,7 +461,7 @@ const Trading = {
         modal.innerHTML = `
             <div class="modal" style="width:460px">
                 <div class="modal-header">
-                    <h3>${pnlIcon} Cerrar ${pos.symbol} ${pos.direction}</h3>
+                    <h3>${pnlIcon} Cerrar ${pos.symbol} ${pos.direction === 'LONG' ? 'largo' : 'corto'}</h3>
                     <button class="modal-close" onclick="Trading._cancelConclusion()">✕</button>
                 </div>
                 <div class="modal-body">
@@ -462,18 +472,18 @@ const Trading = {
                         </div>
                     ` : ''}
                     <div class="setting-group">
-                        <label class="setting-label">Conclusión / Aprendizaje</label>
+                        <label class="setting-label">Qué aprendiste</label>
                         <textarea id="conclusionInput" class="hypothesis-input"
-                                  placeholder="¿Se cumplió la hipótesis? ¿Qué salió bien/mal? ¿Qué haría diferente?"
+                                  placeholder="Si se cumplió la idea, qué salió bien y qué cambiarías"
                                   rows="4"></textarea>
                     </div>
                     <div class="setting-group">
                         <label class="setting-label">Razón de cierre</label>
                         <div class="conclusion-reasons">
                             <button class="conclusion-reason-btn active" data-reason="Manual">Manual</button>
-                            <button class="conclusion-reason-btn" data-reason="TP Hit">TP Hit</button>
-                            <button class="conclusion-reason-btn" data-reason="SL Hit">SL Hit</button>
-                            <button class="conclusion-reason-btn" data-reason="Cambio de idea">Cambio idea</button>
+                            <button class="conclusion-reason-btn" data-reason="Objetivo">Objetivo</button>
+                            <button class="conclusion-reason-btn" data-reason="Tope">Tope</button>
+                            <button class="conclusion-reason-btn" data-reason="Cambio de idea">Cambio de idea</button>
                             <button class="conclusion-reason-btn" data-reason="Riesgo alto">Riesgo alto</button>
                         </div>
                     </div>
@@ -540,17 +550,17 @@ const Trading = {
 
         container.innerHTML = `
             <div class="tpsl-header">
-                <span class="tpsl-title">TP / SL</span>
+                <span class="tpsl-title">Objetivo y tope</span>
                 <div class="tpsl-toggle">
                     <button class="tpsl-mode-btn ${this.tpSlMode === 'auto' ? 'active' : ''}"
-                            onclick="Trading.setTpSlMode('auto')">Auto</button>
+                            onclick="Trading.setTpSlMode('auto')">Automático</button>
                     <button class="tpsl-mode-btn ${this.tpSlMode === 'manual' ? 'active' : ''}"
-                            onclick="Trading.setTpSlMode('manual')">Manual</button>
+                            onclick="Trading.setTpSlMode('manual')">A mano</button>
                 </div>
             </div>
             <div class="tpsl-inputs">
                 <div class="tpsl-field">
-                    <label class="tpsl-label tp">TP</label>
+                    <label class="tpsl-label tp">Objetivo</label>
                     <input type="number" id="inputTp" class="tpsl-input tp"
                            value="${tp}" step="any"
                            ${this.tpSlMode === 'auto' ? 'disabled' : ''}
@@ -558,14 +568,14 @@ const Trading = {
                     <span class="tpsl-pct" id="tpPct">${this._calcPct(price, tp, dir, 'tp')}</span>
                 </div>
                 <div class="tpsl-field">
-                    <label class="tpsl-label sl">SL</label>
+                    <label class="tpsl-label sl">Tope</label>
                     <input type="number" id="inputSl" class="tpsl-input sl"
                            value="${sl}" step="any"
                            ${this.tpSlMode === 'auto' ? 'disabled' : ''}
                            onchange="Trading.onTpSlChange()">
                     <span class="tpsl-pct" id="slPct">${this._calcPct(price, sl, dir, 'sl')}</span>
                 </div>
-                <div class="tpsl-rr" id="tpslRr">R:R ${result.rr_ratio || '—'}</div>
+                <div class="tpsl-rr" id="tpslRr">Relación ${result.rr_ratio || '—'}</div>
             </div>
         `;
     },
@@ -664,7 +674,7 @@ const Trading = {
 
     openPosition(direction) {
         if (!State.analysis) {
-            Utils.showNotification(' Primero analizá el par', 'warning');
+            Utils.showNotification('Primero analizá el par', 'warning');
             return;
         }
 
@@ -676,20 +686,27 @@ const Trading = {
 
         const price = State.getCurrentPrice();
         if (!price || price <= 0) {
-            Utils.showNotification(' Precio no disponible', 'error');
+            Utils.showNotification('Precio no disponible', 'error');
             return;
         }
 
         if (this.tpSlMode === 'manual' && !this.onTpSlChange()) {
-            Utils.showNotification('TP/SL manual inválido — revisá los valores', 'error');
+            Utils.showNotification('Objetivo o tope a mano inválido. Revisá los valores', 'error');
             return;
         }
 
-        // Use position config panel values
+        // The visible order ticket is #orderMargin / #orderLeverage.
+        // _posConfig is only used when the optional config panel is mounted.
         const c = this._posConfig;
-        const leverage = c.leverage;
+        const levEl = document.getElementById('orderLeverage');
+        const marginEl = document.getElementById('orderMargin');
+        const leverage = levEl
+            ? Math.max(1, Math.min(125, parseInt(levEl.value, 10) || c.leverage))
+            : c.leverage;
         let margin;
-        if (c.marginMode === 'percent') {
+        if (marginEl && marginEl.value !== '') {
+            margin = parseFloat(marginEl.value);
+        } else if (c.marginMode === 'percent') {
             margin = State.balance * (c.marginPercent / 100);
         } else {
             margin = Math.min(c.marginFixed, State.balance);
@@ -700,21 +717,19 @@ const Trading = {
 
         // FIX: Validar que margin + fee no exceda el balance disponible
         if (margin <= 0 || (margin + fee) > State.balance) {
-            Utils.showNotification(' Balance insuficiente (incluye fee)', 'error');
+            Utils.showNotification('Capital insuficiente, incluida la comisión', 'error');
             return;
         }
 
         if (fee >= margin * 0.5) {
-            Utils.showNotification(' Fee demasiado alto para este tamaño de posición', 'warning');
+            Utils.showNotification('La comisión es demasiado alta para este tamaño', 'warning');
             return;
         }
 
-        let liqPrice;
-        if (direction === 'LONG') {
-            liqPrice = price * (1 - 0.996 / leverage);
-        } else {
-            liqPrice = price * (1 + 0.996 / leverage);
-        }
+        const liqDist = Math.max(0, 1 / leverage - 0.004);
+        const liqPrice = direction === 'LONG'
+            ? price * (1 - liqDist)
+            : price * (1 + liqDist);
 
         const { tp, sl } = this.getEffectiveTpSl();
         const tpDistance = Math.abs(tp - price);
@@ -743,7 +758,7 @@ const Trading = {
             fee: fee,
             rrRatio: parseFloat(rrRatio) || 0,
             confidence: State.analysis.confidence || 0,
-            hypothesis: isWatcherEntry ? `[AUTO-WATCHER] Confianza: ${State.analysis.confidence}% | Checks: ${this._watcherCycles}` : hypothesis,
+            hypothesis: isWatcherEntry ? `Vigilancia automática. Confianza ${State.analysis.confidence}%. Revisiones ${this._watcherCycles}` : hypothesis,
             botSummary: botSummary,
             timeframe: State.timeframe,
             source: isWatcherEntry ? 'watcher' : 'manual',
@@ -754,11 +769,11 @@ const Trading = {
         State.addPosition(position);
 
         Utils.showNotification(
-            `${direction === 'LONG' ? '▲' : '▼'} ${direction} ${State.symbol} | ` +
-            `Entry: $${Utils.formatPrice(price)} | TP: $${Utils.formatPrice(tp)} | ` +
-            `SL: $${Utils.formatPrice(sl)} | R:R ${rrRatio}` +
-            `${isWatcherEntry ? ' (Auto-Watcher)' : ''}` +
-            `${this.tpSlMode === 'manual' ? ' (Manual TP/SL)' : ''}`,
+            `${direction === 'LONG' ? 'Largo' : 'Corto'} ${State.symbol}. ` +
+            `Entrada $${Utils.formatPrice(price)}. Objetivo $${Utils.formatPrice(tp)}. ` +
+            `Tope $${Utils.formatPrice(sl)}. Relación ${rrRatio}.` +
+            `${isWatcherEntry ? ' Vigilancia automática.' : ''}` +
+            `${this.tpSlMode === 'manual' ? ' Objetivo y tope a mano.' : ''}`,
             'success'
         );
 
@@ -771,7 +786,7 @@ const Trading = {
         const pos = State.positions.find(p => p.id === id);
         if (!pos) return;
 
-        if (reason === 'TP Hit' || reason === 'SL Hit' || reason === 'Liquidated') {
+        if (reason === 'TP Hit' || reason === 'SL Hit' || reason === 'Liquidated' || reason === 'Objetivo' || reason === 'Tope' || String(reason).startsWith('Liquidación')) {
             this._executeClose(id, reason, '');
             return;
         }
@@ -816,11 +831,40 @@ const Trading = {
         const emoji = pnl >= 0 ? '' : '';
         const type = pnl >= 0 ? 'success' : 'error';
         Utils.showNotification(
-            `${emoji} ${pos.symbol} ${pos.direction} cerrada | ` +
-            `PnL: ${Utils.formatPnL(pnl)} (${pnlPercent}%) | ` +
-            `${reason} | ${duration}`,
+            `${pos.symbol} ${pos.direction === 'LONG' ? 'largo' : 'corto'} cerrada. ` +
+            `Resultado ${Utils.formatPnL(pnl)} (${pnlPercent}%). ` +
+            `${reason}. ${duration}`,
             type
         );
+    },
+
+    setSide(side) {
+        this.side = side === 'LONG' ? 'LONG' : 'SHORT';
+        document.querySelectorAll('.side-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.side === this.side);
+        });
+        State.set('analysis', null);
+        const mini = document.getElementById('analysisResult');
+        if (mini) mini.textContent = '';
+        const stamp = document.getElementById('signalStamp');
+        if (stamp) stamp.textContent = 'Lado cambiado. Volvé a analizar la vela cerrada.';
+        this.disableButtons();
+    },
+
+    _renderSignalStamp(result) {
+        const el = document.getElementById('signalStamp');
+        if (!el) return;
+        if (!result || !result.signal_candle_close) {
+            el.textContent = 'Señal sin vela de referencia.';
+            return;
+        }
+        const fmt = (ms) => new Date(ms).toLocaleString('es-AR', {
+            day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+            hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires',
+        });
+        const notes = (result.short_notes || []).slice(0, 1).join('');
+        el.textContent = `Vela ${result.interval || ''} cerrada ${fmt(result.signal_candle_close)} (Buenos Aires). Se actualiza ${fmt(result.next_update_at)}.`
+            + (notes ? ` ${notes}` : '');
     },
 
     enableButtons() {
@@ -859,6 +903,11 @@ const Trading = {
             if (history.length > 500) history.splice(0, history.length - 500);
             localStorage.setItem(key, JSON.stringify(history));
             State._notify('tradeHistory', history);
+            if (typeof CloudSync !== 'undefined') CloudSync.markDirty('trade');
+
+            if (typeof LearningEngine !== 'undefined' && LearningEngine.noteManualTrade) {
+                LearningEngine.noteManualTrade(trade);
+            }
 
             // Verify prediction accuracy for learning
             const predictionResult = this._verifyPrediction(trade);
@@ -1044,8 +1093,8 @@ const Trading = {
             predictedConfidence: prediction.confidence,
             predictedTpMove: predictedTpMove,
             actualMove: actualMove,
-            hitTp: trade.reason === 'TP Hit',
-            hitSl: trade.reason === 'SL Hit',
+            hitTp: trade.reason === 'TP Hit' || trade.reason === 'Objetivo',
+            hitSl: trade.reason === 'SL Hit' || trade.reason === 'Tope',
             pnl: trade.pnl,
             success: trade.pnl > 0,
             moveAccuracy: Math.max(0, 100 - Math.abs(predictedTpMove - actualMove) * 10),

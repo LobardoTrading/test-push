@@ -88,8 +88,8 @@ const MultiTF = {
         }
 
         try {
-            const fullSymbol = symbol.includes('USDT') ? symbol : symbol + 'USDT';
-            const candles = await API.getKlines(fullSymbol, tf, 100);
+            const base = String(symbol || 'BTC').toUpperCase().replace(/USDT$/, '');
+            const candles = await API.getKlines(base, tf, 100);
             this._cache[key] = { data: candles, time: Date.now() };
             return candles;
         } catch (e) {
@@ -397,16 +397,16 @@ const MultiTF = {
         let html = `
             <div class="mtf-section">
                 <div class="mtf-header">
-                    <span class="mtf-title">🔀 Multi-Timeframe</span>
+                    <span class="mtf-title">Varios marcos</span>
                     <span class="mtf-alignment" style="color:${alignColor}">${alignDir} · ${alignment.quality}</span>
                 </div>
 
                 <!-- Alignment gauge -->
                 <div class="mtf-gauge">
                     <div class="mtf-gauge-labels">
-                        <span style="color:#ef4444">BEAR</span>
-                        <span style="color:#eab308">NEUTRAL</span>
-                        <span style="color:#22c55e">BULL</span>
+                        <span style="color:#ef4444">Baja</span>
+                        <span style="color:#eab308">Neutro</span>
+                        <span style="color:#22c55e">Sube</span>
                     </div>
                     <div class="mtf-gauge-track">
                         <div class="mtf-gauge-center"></div>
@@ -422,8 +422,8 @@ const MultiTF = {
         // Render each TF card
         const tfOrder = [higher, current, lower].filter(Boolean);
         for (const tf of tfOrder) {
-            const roleLabel = tf.role === 'higher' ? '📊 Tendencia' :
-                              tf.role === 'current' ? '📈 Entrada' : '⚡ Timing';
+            const roleLabel = tf.role === 'higher' ? 'Tendencia' :
+                              tf.role === 'current' ? 'Entrada' : 'Momento';
             const trendColor = tf.trend === 'BULLISH' ? '#22c55e' :
                                tf.trend === 'BEARISH' ? '#ef4444' : '#eab308';
             const momColor = tf.momentum === 'UP' ? '#22c55e' :
@@ -439,7 +439,7 @@ const MultiTF = {
                         <span class="mtf-card-tf">${tf.label}</span>
                     </div>
                     <div class="mtf-card-trend" style="color:${trendColor}">
-                        ${this._trendIcon(tf.trend)} ${tf.trend}
+                        ${this._trendIcon(tf.trend)} ${tf.trend === 'BULLISH' ? 'Alcista' : tf.trend === 'BEARISH' ? 'Bajista' : 'Neutro'}
                     </div>
                     <div class="mtf-card-bar">
                         <div class="mtf-card-bar-track">
@@ -449,8 +449,8 @@ const MultiTF = {
                     </div>
                     <div class="mtf-card-details">
                         <span>RSI <b style="color:${tf.rsi > 70 ? '#ef4444' : tf.rsi < 30 ? '#22c55e' : '#ccc'}">${tf.rsi?.toFixed(0) || '—'}</b></span>
-                        <span>Mom <b style="color:${momColor}">${tf.momentum}</b></span>
-                        <span>EMA ${tf.ema9 > tf.ema21 ? '<b style="color:#22c55e">Bull</b>' : '<b style="color:#ef4444">Bear</b>'}</span>
+                        <span>Momento <b style="color:${momColor}">${tf.momentum === 'UP' ? 'Sube' : tf.momentum === 'DOWN' ? 'Baja' : 'Quieto'}</b></span>
+                        <span>Media ${tf.ema9 > tf.ema21 ? '<b style="color:#22c55e">Sube</b>' : '<b style="color:#ef4444">Baja</b>'}</span>
                     </div>
                     ${tf.reasons.length > 0 ? `
                         <div class="mtf-card-reasons">

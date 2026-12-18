@@ -59,20 +59,20 @@ const QuickStats = {
         const openRisk = this._calcOpenRisk();
 
         this._container.innerHTML = `
-            <div class="qs-item" title="PnL del día">
+            <div class="qs-item" title="Resultado del día">
                 <span class="qs-label">Hoy</span>
                 <span class="qs-value ${todayPnl >= 0 ? 'qs-green' : 'qs-red'}">
                     ${todayPnl >= 0 ? '+' : ''}${todayPnl.toFixed(2)}
                 </span>
-                <span class="qs-sub">${todayWins}W ${todayLosses}L</span>
+                <span class="qs-sub">${todayWins} a favor, ${todayLosses} en contra</span>
             </div>
             <div class="qs-divider"></div>
-            <div class="qs-item" title="Win Rate total">
-                <span class="qs-label">WR</span>
+            <div class="qs-item" title="Aciertos totales">
+                <span class="qs-label">Aciertos</span>
                 <span class="qs-value ${parseFloat(stats.winRate) >= 50 ? 'qs-green' : parseFloat(stats.winRate) >= 40 ? 'qs-yellow' : 'qs-red'}">
                     ${stats.winRate}%
                 </span>
-                <span class="qs-sub">${stats.trades} trades</span>
+                <span class="qs-sub">${stats.trades} operaciones</span>
             </div>
             <div class="qs-divider"></div>
             <div class="qs-item" title="Racha actual">
@@ -83,7 +83,7 @@ const QuickStats = {
             </div>
             <div class="qs-divider"></div>
             <div class="qs-item" title="Profit Factor">
-                <span class="qs-label">PF</span>
+                <span class="qs-label">Factor</span>
                 <span class="qs-value ${parseFloat(stats.profitFactor) >= 1.5 ? 'qs-green' : parseFloat(stats.profitFactor) >= 1 ? 'qs-yellow' : 'qs-red'}">
                     ${stats.profitFactor}
                 </span>
